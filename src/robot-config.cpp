@@ -1,5 +1,6 @@
 #include "vex.h"
-#include "rotsub.h"
+#include "rotSub.h"
+#include "distanceSub.h"
 
 using namespace vex;
 using signature = vision::signature;
@@ -19,14 +20,19 @@ motor RightDriveMotorC = motor(PORT11, ratio6_1, false); //11
 motor_group LeftDrive = motor_group(LeftDriveMotorA, LeftDriveMotorB, LeftDriveMotorC);
 motor_group RightDrive = motor_group(RightDriveMotorA, RightDriveMotorB, RightDriveMotorC);
 
-motor IntakeA = motor(PORT8, ratio6_1, true); //6
+motor IntakeA = motor(PORT9, ratio6_1, true); //6
 motor IntakeB = motor(PORT5, ratio18_1, false);
 motor_group Intake = motor_group(IntakeA, IntakeB);
 
 inertial Inertial = inertial(PORT6,turnType::left); //11
-optical Optical = optical(PORT20);
-distance Distance = distance(PORT17); //10
-rotSub Axial = rotSub(PORT3, false, 1.1, 0.75, true);
+// optical Optical = optical(PORT20);
+
+distance Distance = distance(PORT17); // TODO: REPLACE ONCE DONE
+distanceSub DistanceLeft = distanceSub(PORT17, 2, 6, 90);
+distanceSub DistanceRight = distanceSub(PORT18, 2, -6, 270); // update coords
+distanceSub DistanceFront = distanceSub(PORT20, 5, 0, 0); // update coords
+
+rotSub Axial = rotSub(PORT7, false, 1.1, 0.75, true);
 rotSub Axial2 = rotSub(PORT1, true, 0, 0, true);
 rotSub Lateral = rotSub(PORT19, true, 0, 0, false); //0.75, -0.75
 controller Controller1 = controller(primary);

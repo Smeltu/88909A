@@ -18,19 +18,20 @@
 #include "constants.h"
 #include "Image.h"
 #include "MCL.h"
+#include "distanceSub.h"
 
 using namespace vex;
 
 const int ofs = 1; //upper midgoal side
 const int def = 2; //lower midgoal side
 const int solo = 3;//solo
-const int ofs2 = 4; //1-3 are red, 4-6 are blue
+const int ofs2 = 4;
 const int def2 = 5;
 const int solo2 = 6;
 const int ski = 7;
 const int tests = 8;
 
-int autonMode = ski; // change this for different autons
+int autonMode = def2; // change this for different autons
 
 double setRotation = 0;
 
@@ -38,11 +39,9 @@ double setRotation = 0;
 DriverController dc;
  
 vex::competition Competition;
-Assist Assistant(abs(autonMode-5) <= 1);
+Assist Assistant(false /*abs(autonMode-5) <= 1*/);
 Tracker theTracker(LeftDrive, RightDrive, Inertial, Axial, Axial2, Lateral, Assistant.isMirrored());
-
-Sensor distSensor(2, 6, 90); // dx and dy assuming robot is at 0 deg (aka +dx is front of robot)
-MCL theMCL(theTracker, 500, distSensor);
+MCL theMCL(theTracker, DistanceLeft, DistanceFront, DistanceRight, 500);
 
 RobotController Auton(LeftDrive, RightDrive, theTracker);
 
@@ -93,8 +92,9 @@ void preAutonomous(void) {
   IntakeB.resetPosition();
   Axial.resetPosition();
   Lateral.resetPosition();
-  Optical.gestureDisable();//Optical.gestureEnable();
-  Optical.setLightPower(50);
+
+  // Optical.gestureDisable();//Optical.gestureEnable();
+  // Optical.setLightPower(50);
 
   if(!Axial.installed()) { std::cout<<"Warning: Axial sensor not installed"<<std::endl; }
 

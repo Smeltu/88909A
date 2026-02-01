@@ -77,15 +77,24 @@ void MCL::UpdateParticles() {
 }
 
 void MCL::StepMCL() {
-    double measuredDist = Distance.objectDistance(inches);
-    if(measuredDist > maxDist) measuredDist = maxDist;
 
     double sumW = 0;
+    for(auto &p : particles) {
+        p.weight = 1.0;
+    }
+    for (auto &sensor : sensors) {
+        double measured = sensor.getDistance();
+        for (auto &p : particles) {
+            double expected = expectedMeasurement(p, sensor);
+            if (expected > maxDist) expected = maxDist;
+
+            double err = expected - measured;
+            double likelihood = exp(-0.5 * err * err / (sensorSigma * sensorSigma));
+
+            p.weight *= likelihood;
+        }
+    }
     for (auto &p : particles) {
-        double expected = expectedMeasurement(p);
-        if (expected > maxDist) expected = maxDist;
-        double err = expected - measuredDist;
-        p.weight = exp(-0.5 * err*err / (sensorSigma*sensorSigma));
         sumW += p.weight;
     }
 
@@ -99,10 +108,10 @@ void MCL::StepMCL() {
     adjustDeadReckoning();
 }
 
-double MCL::expectedMeasurement(const Pose &p) const {
-    double angle = p.headingDeg + sensor.angleDeg;
-    double ox = p.x + sensor.dx * cos(deg2rad(p.headingDeg)) - sensor.dy * sin(deg2rad(p.headingDeg));
-    double oy = p.y + sensor.dx * sin(deg2rad(p.headingDeg)) + sensor.dy * cos(deg2rad(p.headingDeg));
+double MCL::expectedMeasurement(const Pose &p, distanceSub sensor) const {
+    double angle = p.headingDeg + sensor.angleDeg();
+    double ox = p.x + sensor.dx() * cos(deg2rad(p.headingDeg)) - sensor.dy() * sin(deg2rad(p.headingDeg));
+    double oy = p.y + sensor.dx() * sin(deg2rad(p.headingDeg)) + sensor.dy() * cos(deg2rad(p.headingDeg));
     return raycastDistance(ox, oy, angle);
 }
 

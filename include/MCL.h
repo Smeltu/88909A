@@ -6,6 +6,7 @@
 #include <vector>
 #include <cmath>
 #include <random>
+#include "distanceSub.h"
 
 using namespace vex;
 
@@ -43,7 +44,9 @@ private:
     std::vector<Pose> particles;
     std::vector<Circle> circles;
     std::vector<Segment> segments;
-    Sensor sensor;
+    distanceSub dLeft;
+    distanceSub dFront;
+    distanceSub dRight;
 
     Pose adjustedDeadReckoning = Pose(0, 0, 90);
 
@@ -55,6 +58,7 @@ private:
     double sensorSigma;
     double maxDist;
     
+    std::vector<distanceSub> sensors;
 
     std::default_random_engine rng;
     std::normal_distribution<double> posNoise = std::normal_distribution<double>(0.0, 0.02);
@@ -63,7 +67,7 @@ private:
     void adjustDeadReckoning();
     void UpdateParticles();
     void StepMCL();
-    double expectedMeasurement(const Pose &p) const;
+    double expectedMeasurement(const Pose &p, distanceSub sensor) const;
     double raycastDistance(double ox, double oy, double angleDeg) const;
     bool rayCircle(double ox, double oy, double dx, double dy, const Circle &c, double &tOut) const;
     bool raySegment(double ox,double oy,double dx,double dy,const Segment &s,double &tOut) const;
@@ -72,8 +76,8 @@ private:
     static int MCLThread(void *pVoid);
 
 public:
-    MCL(Tracker &t, int nParticles=1000, Sensor s=Sensor(), double sigma=2.0, double maxD=40.0)
-        : tracker(t), numParticles(nParticles), sensor(s), sensorSigma(sigma), maxDist(maxD)
+    MCL(Tracker &t, distanceSub Left, distanceSub Front, distanceSub Right, int nParticles=1000, double sigma=2.0, double maxD=40.0)
+        : tracker(t), numParticles(nParticles), dLeft(Left), dFront(Front), dRight(Right), sensorSigma(sigma), maxDist(maxD)
     {
         rng.seed(0);
         initMap();
@@ -120,6 +124,15 @@ public:
     void Start() {
         if (!running) {
             running = true;
+            if(dLeft.installed()) {
+                sensors.push_back(dLeft);
+            }
+            if(dFront.installed()) {
+                sensors.push_back(dFront);
+            }
+            if(dRight.installed()) {
+                sensors.push_back(dRight);
+            }
             lastAxial = tracker.getAxial();
             lastLateral = tracker.getLateral();
             lastAngleDeg = tracker.getHeading();
@@ -175,14 +188,6 @@ public:
     double getY(bool weightedAverage = false) {
         if(weightedAverage) return estimatePose().y;
         return adjustedDeadReckoning.y;
-    }
-
-    double getSensorX() {
-        return sensor.dx;
-    }
-
-    double getSensorY() {
-        return sensor.dy;
     }
 
     void setX(double x) {

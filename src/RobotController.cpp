@@ -145,7 +145,7 @@ void RobotController::DriveStraight(double inches, double targetHeading, double 
     targetHeading = m_Tracker.getHeading();
   }
 
-  //std::cout << "Starting DriveStraight; Dist: " << inches << ", Heading: " << targetHeading << std::endl;
+  std::cout << "Starting DriveStraight; Dist: " << inches << ", Heading: " << targetHeading << std::endl;
 
   //errors
   double headingError = m_Tracker.angleError(targetHeading);
@@ -184,7 +184,7 @@ void RobotController::DriveStraight(double inches, double targetHeading, double 
     //call StopTrigger
     if(StopTrigger != NULL) {
       if(StopTrigger()) {
-        //std::cout<<"Stop Trigger; ";
+        std::cout<<"Stop Trigger; ";
         break;
       }
     }
@@ -208,7 +208,7 @@ void RobotController::DriveStraight(double inches, double targetHeading, double 
     vex::task::sleep(10);
   }
 
-  //std::cout <<"driveStraight done; x: " << m_Tracker.getX() << " y: " << m_Tracker.getY() << std::endl;
+  std::cout <<"driveStraight done; x: " << m_Tracker.getX() << " y: " << m_Tracker.getY() << std::endl;
   if(minSpeed == maxSpeed) {Output(minSpeed,minSpeed);return;}
   StopMotors();
 }

@@ -1,4 +1,5 @@
-#include "rotsub.h"
+#include "rotSub.h"
+#include "distanceSub.h"
 
 using namespace vex;
 
@@ -24,8 +25,12 @@ extern rotSub Axial;
 extern rotSub Axial2;
 extern rotSub Lateral;
 extern controller Controller1;
-extern optical Optical;
+
 extern distance Distance;
+extern distanceSub DistanceLeft;
+extern distanceSub DistanceRight;
+extern distanceSub DistanceFront;
+
 
 extern digital_out Loader;
 extern digital_out Wing;

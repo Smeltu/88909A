@@ -46,6 +46,7 @@ class Assist {
     forw = !forw;
     if(!forw) {
       intakeStop();
+      resetTrapdoor();
     } else {
       IntakeA.spin(forward,12,vex::voltageUnits::volt);
       IntakeB.spin(forward,12,vex::voltageUnits::volt);
@@ -75,7 +76,7 @@ class Assist {
       TrapdoorB.set(false);
       intakeStop();
       intakeFwd();
-      setCounter(-5); // quick rev
+      setCounter(-7); // quick rev
     } else {
       TrapdoorA.set(true);
       TrapdoorB.set(false);

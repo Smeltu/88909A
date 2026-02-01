@@ -15,7 +15,7 @@ intakeMode(0) {}
 
 //note that automatic intake functioning is also found in DriverController.cpp
 
-void Assist::gestureCheck() {
+/*void Assist::gestureCheck() {
   if(!Optical.installed()) {
     return;
   }
@@ -25,7 +25,7 @@ void Assist::gestureCheck() {
     //std::cout<<averageDist * 200 <<", "<<averageColor<<", sorting"<<std::endl;
     colorSort++;
   }
-}
+}*/
 
 void Assist::scheduleCheck() {
   if(colorSort < -2) {
@@ -46,15 +46,16 @@ void Assist::Run() {
 int a = 0;
 void Assist::RunIntake() {
   // Intake control logic
-  const int color = Optical.hue();
-  averageColor = averageColor * 0.9 + log10(fmax(1,color - 15)) * 0.1;
 
   if(!forw && !back) {
     counter = 20;
     return;
   }
   
-  /* const bool dist = Optical.isNearObject();
+  /*
+  const int color = Optical.hue();
+  averageColor = averageColor * 0.9 + log10(fmax(1,color - 15)) * 0.1;
+  const bool dist = Optical.isNearObject();
 
   if(averageDist >= 0.3) {
     if(newRing == -1) {
