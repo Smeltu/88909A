@@ -28,11 +28,11 @@ inertial Inertial = inertial(PORT6,turnType::left); //11
 // optical Optical = optical(PORT20);
 
 distance Distance = distance(PORT17); // TODO: REPLACE ONCE DONE
-distanceSub DistanceLeft = distanceSub(PORT17, 2, 6, 90);
-distanceSub DistanceRight = distanceSub(PORT18, 2, -6, 270); // update coords
-distanceSub DistanceFront = distanceSub(PORT20, 5, 0, 0); // update coords
+distanceSub DistanceLeft = distanceSub(PORT17, 2, 6.22, 90, 0.9653348); // 0.9653348
+distanceSub DistanceRight = distanceSub(PORT7, 0.5, -4.4, 270, 0.9961945); //-4.05, 0.9961945
+distanceSub DistanceFront = distanceSub(PORT20, -3.375, -5.93, 180, 0.9533706); // update coords
 
-rotSub Axial = rotSub(PORT7, false, 1.1, 0.75, true);
+rotSub Axial = rotSub(PORT18, false, 1.1, 0.75, true);
 rotSub Axial2 = rotSub(PORT1, true, 0, 0, true);
 rotSub Lateral = rotSub(PORT19, true, 0, 0, false); //0.75, -0.75
 controller Controller1 = controller(primary);

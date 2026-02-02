@@ -132,7 +132,7 @@ void DriverController::Run(vex::competition Competition) {
   Controller1.ButtonDown.pressed(macro); // ButtonB is cancel
 
   theTracker.Start();
-  Auton.Init(64,7,180); // used to be 90
+  Auton.Init(59,24.5,90);
   theMCL.Start(); //takes pos from tracker. CURRENTLY NOT USED BY AUTO
 
   Wing.set(true);
@@ -183,7 +183,7 @@ void DriverController::Run(vex::competition Competition) {
     //std::cout<<theTracker.getX()<<", "<<theTracker.getY()<<", "<<theTracker.getHeading()<<"\n";
     if(i%50==0) {
       //std::cout<<theTracker.getX()<<", "<<theTracker.getY()<<", "<<theMCL.getX(true)<<", "<<theMCL.getY(true)<<std::endl;
-      std::cout<<theTracker.getAxial()<<" "<<Distance.objectDistance(inches)<<std::endl; 
+      //std::cout<<DistanceLeft.getDistance()<<" "<<DistanceRight.getDistance()<<std::endl; 
       // std::cout<<theTracker.getRotation() - setRotation <<", "<<Axial.getPosition()<<", "<<Axial.position(degrees)<<std::endl;
     }
     if(i%2==0) {

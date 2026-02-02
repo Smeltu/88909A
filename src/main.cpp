@@ -31,7 +31,8 @@ const int solo2 = 6;
 const int ski = 7;
 const int tests = 8;
 
-int autonMode = def2; // change this for different autons
+int autonMode = ofs; // change this for different autons
+// FOR QUADRANT FILTER, WHAT TO DO FOR SOLO WP
 
 double setRotation = 0;
 
@@ -41,8 +42,7 @@ DriverController dc;
 vex::competition Competition;
 Assist Assistant(false /*abs(autonMode-5) <= 1*/);
 Tracker theTracker(LeftDrive, RightDrive, Inertial, Axial, Axial2, Lateral, Assistant.isMirrored());
-MCL theMCL(theTracker, DistanceLeft, DistanceFront, DistanceRight, 500);
-
+MCL theMCL(theTracker, DistanceLeft, DistanceFront, DistanceRight, true, 500, 1.0); // for now, if autonMode<7, only skills and test are no quadrant  filters
 RobotController Auton(LeftDrive, RightDrive, theTracker);
 
 //autonomous
@@ -96,7 +96,7 @@ void preAutonomous(void) {
   // Optical.gestureDisable();//Optical.gestureEnable();
   // Optical.setLightPower(50);
 
-  if(!Axial.installed()) { std::cout<<"Warning: Axial sensor not installed"<<std::endl; }
+  if(!Axial.installed()) std::cout<<"Warning: Axial sensor not installed"<<std::endl;
 
   Wing.set(false);
   Loader.set(false);
@@ -122,7 +122,6 @@ void preAutonomous(void) {
   Controller1.Screen.print((int)(IntakeA.temperature(temperatureUnits::celsius)+IntakeB.temperature(temperatureUnits::celsius))/2.0);*/
 
   Controller1.Screen.setCursor(3,1);
-
 }
 
 //main function

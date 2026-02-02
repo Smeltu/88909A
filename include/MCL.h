@@ -44,9 +44,9 @@ private:
     std::vector<Pose> particles;
     std::vector<Circle> circles;
     std::vector<Segment> segments;
-    distanceSub dLeft;
-    distanceSub dFront;
-    distanceSub dRight;
+    distanceSub & dLeft;
+    distanceSub & dFront;
+    distanceSub & dRight;
 
     Pose adjustedDeadReckoning = Pose(0, 0, 90);
 
@@ -57,27 +57,29 @@ private:
     int numParticles;
     double sensorSigma;
     double maxDist;
+    bool quadrantFilter;
     
     std::vector<distanceSub> sensors;
 
     std::default_random_engine rng;
-    std::normal_distribution<double> posNoise = std::normal_distribution<double>(0.0, 0.02);
-    std::normal_distribution<double> resampleNoise = std::normal_distribution<double>(0.0, 0.12);
+    std::normal_distribution<double> moveNoise = std::normal_distribution<double>(0.0, 0.05);
+    std::normal_distribution<double> angNoise = std::normal_distribution<double>(0.0, 0.01); // in radians
+    std::normal_distribution<double> resampleNoise = std::normal_distribution<double>(0.0, 0.5);
 
     void adjustDeadReckoning();
     void UpdateParticles();
     void StepMCL();
-    double expectedMeasurement(const Pose &p, distanceSub sensor) const;
-    double raycastDistance(double ox, double oy, double angleDeg) const;
+    double expectedMeasurement(const Pose &p, double globalSensorDx, double globalSensorDy, double dx, double dy) const;
+    double raycastDistance(double ox, double oy, double dx, double dy) const;
     bool rayCircle(double ox, double oy, double dx, double dy, const Circle &c, double &tOut) const;
-    bool raySegment(double ox,double oy,double dx,double dy,const Segment &s,double &tOut) const;
+    bool raySegment(double ox, double oy, double dx, double dy, const Segment &s, double &tOut) const;
     void resampleParticles();
 
     static int MCLThread(void *pVoid);
 
 public:
-    MCL(Tracker &t, distanceSub Left, distanceSub Front, distanceSub Right, int nParticles=1000, double sigma=2.0, double maxD=40.0)
-        : tracker(t), numParticles(nParticles), dLeft(Left), dFront(Front), dRight(Right), sensorSigma(sigma), maxDist(maxD)
+    MCL(Tracker & t, distanceSub & Left, distanceSub & Front, distanceSub & Right, bool quadrantF = false, int nParticles=500, double sigma=2.0, double maxD=40.0)
+        : tracker(t), dLeft (Left), dFront (Front), dRight (Right), quadrantFilter(quadrantF), numParticles(nParticles), sensorSigma(sigma), maxDist(maxD)
     {
         rng.seed(0);
         initMap();
@@ -133,6 +135,7 @@ public:
             if(dRight.installed()) {
                 sensors.push_back(dRight);
             }
+            std::cout<<"MCL Sensor Count: "<<sensors.size()<<std::endl;
             lastAxial = tracker.getAxial();
             lastLateral = tracker.getLateral();
             lastAngleDeg = tracker.getHeading();
@@ -229,6 +232,16 @@ public:
             /*lastAxial = 0;
             lastLateral = 0;*/ // changed tracker instead                           
         }                                                                                                                                
+    }
+
+    bool sameQuadrant(double x1, double y1, double x2, double y2) const {
+        double qx1 = (x1 < 72) ? 0 : 1;
+        double qy1 = (y1 < 72) ? 0 : 1;
+
+        double qx2 = (x2 < 72) ? 0 : 1;
+        double qy2 = (y2 < 72) ? 0 : 1;
+
+        return (qx1 == qx2 && qy1 == qy2);
     }
 
     const std::vector<Pose> &getParticles() const { return particles; }

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vex.h>
+#include <sstream>
 
 using namespace vex;
 
@@ -32,6 +33,7 @@ void MCL::adjustDeadReckoning() {
     adjustedDeadReckoning.y += alphaY * (est.y - adjustedDeadReckoning.y);
 }
 
+// updates particle positions
 void MCL::UpdateParticles() {
 
     double axial = tracker.getAxial();
@@ -57,13 +59,23 @@ void MCL::UpdateParticles() {
         localY = 2 * sin(deltaRadians / 2) * (deltaAxial / deltaRadians);
     }
 
-    // update global posixtion
+    // update global position
     double dx = localY * cos(radians) + localX * -sin(radians);
     double dy = localY * sin(radians) + localX * cos(radians);
 
     for (auto &p : particles) {
-        p.x += dx + posNoise(rng);
-        p.y += dy + posNoise(rng);
+        // add noise to magnitude via scaling and noise to direction via Taylor approx (to be safe)
+        double scale_p = 1.0 + moveNoise(rng);
+        double eps_p = angNoise(rng);
+
+        double sinE = eps_p; // linear approx
+        double cosE = 1.0 - eps_p * eps_p / 2.0; //  second order approx
+
+        double dx_p = scale_p * (dx * cosE - dy * sinE);
+        double dy_p = scale_p * (dx * sinE + dy * cosE);
+
+        p.x += dx_p;
+        p.y += dy_p;
         p.headingDeg = angle;
     }
 
@@ -82,19 +94,51 @@ void MCL::StepMCL() {
     for(auto &p : particles) {
         p.weight = 1.0;
     }
+    double mult = 1 / (2.0 * sensorSigma * sensorSigma);
+    double heading = particles.front().headingDeg;
+
+    std::vector<int> validCount(particles.size(), sensors.size());
+
     for (auto &sensor : sensors) {
+        // sensor raycast's dx and dy
+        double dx = cos(deg2rad(heading + sensor.angleDeg()));
+        double dy = sin(deg2rad(heading + sensor.angleDeg()));
+
+        // sensor's global position relative to particle
+        double sensorDx = sensor.dx() * cos(deg2rad(heading)) - sensor.dy() * sin(deg2rad(heading));
+        double sensorDy = sensor.dx() * sin(deg2rad(heading)) + sensor.dy() * cos(deg2rad(heading));
+    
+
         double measured = sensor.getDistance();
-        for (auto &p : particles) {
-            double expected = expectedMeasurement(p, sensor);
+        for (size_t i = 0; i < particles.size(); i++) {
+            auto &p = particles[i]; 
+            double expected = expectedMeasurement(p, sensorDx, sensorDy, dx, dy);
+            double pMeasured = measured;
+            // effectively skips sensor if out of quadrant, might cause bias
+            if(quadrantFilter){
+                if (!sameQuadrant(p.x, p.y, p.x + sensorDx + dx * measured, p.y + sensorDy + dy * measured)) {
+                    pMeasured = maxDist;
+                    validCount[i]--;
+                }
+            }
             if (expected > maxDist) expected = maxDist;
 
-            double err = expected - measured;
-            double likelihood = exp(-0.5 * err * err / (sensorSigma * sensorSigma));
+            double err = expected - pMeasured;
+            double likelihood = exp(-err * err * mult);
 
             p.weight *= likelihood;
         }
     }
-    for (auto &p : particles) {
+    for (size_t i = 0; i < particles.size(); i++) {
+        auto &p = particles[i];
+        int nValid = validCount[i];
+
+        if (nValid == 0) {
+            p.weight = 1.0 / numParticles;
+        } else {
+            // normalize for number of contributing sensors
+            p.weight = pow(p.weight, 1.0 / nValid);
+        }
         sumW += p.weight;
     }
 
@@ -108,16 +152,26 @@ void MCL::StepMCL() {
     adjustDeadReckoning();
 }
 
-double MCL::expectedMeasurement(const Pose &p, distanceSub sensor) const {
-    double angle = p.headingDeg + sensor.angleDeg();
-    double ox = p.x + sensor.dx() * cos(deg2rad(p.headingDeg)) - sensor.dy() * sin(deg2rad(p.headingDeg));
-    double oy = p.y + sensor.dx() * sin(deg2rad(p.headingDeg)) + sensor.dy() * cos(deg2rad(p.headingDeg));
-    return raycastDistance(ox, oy, angle);
+double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double globalSensorDy, double dx, double dy) const {
+    double ox = p.x + globalSensorDx;//sensor.dx() * cos(deg2rad(p.headingDeg)) - sensor.dy() * sin(deg2rad(p.headingDeg));
+    double oy = p.y + globalSensorDy;//sensor.dx() * sin(deg2rad(p.headingDeg)) + sensor.dy() * cos(deg2rad(p.headingDeg));
+    double measuredDist = raycastDistance(ox, oy, dx, dy);
+
+    if (quadrantFilter) {
+        // compute endpoint of the ray
+        double ex = ox + measuredDist * dx;
+        double ey = oy + measuredDist * dy;
+        
+        if(!sameQuadrant(p.x, p.y, ex, ey)) {
+            return maxDist;
+        }
+    }
+    
+    return measuredDist;
 }
 
-double MCL::raycastDistance(double ox, double oy, double angleDeg) const {
-    double dx = cos(deg2rad(angleDeg));
-    double dy = sin(deg2rad(angleDeg));
+double MCL::raycastDistance(double ox, double oy, double dx, double dy) const {
+
     double best = maxDist;
 
     for (auto &c : circles) {
@@ -188,6 +242,17 @@ void MCL::resampleParticles() {
         double u = r + m * 1.0 / particles.size();
         while (u > cdf[i] && i < particles.size()-1) i++;
         Pose base = particles[i];
+
+        // if out of bounds, randomly respawn
+        if (base.x < 0 || base.x > 144 || base.y < 0 || base.y > 144) {
+            int qx = (base.x < 72) ? 0 : 1;
+            int qy = (base.y < 72) ? 0 : 1;
+            std::uniform_real_distribution<double> uX(qx*72+5, (qx+1)*72-5);
+            std::uniform_real_distribution<double> uY(qy*72+5, (qy+1)*72-5);
+            base.x = uX(rng);
+            base.y = uY(rng);
+        }
+
         newParticles.emplace_back(base.x + resampleNoise(rng) * mult, base.y + resampleNoise(rng) * mult, base.headingDeg);
     }
 
@@ -199,13 +264,24 @@ int MCL::MCLThread(void *pVoid) {
     MCL *pThis = (MCL*) pVoid;
 
     do {
-        for(int i=0;i<2;i++) {
+        std::stringstream ss;
+        ss << (Brain.Timer.time(msec));
+
+        for(int i=0;i<10;i++) {
+            task::sleep(10 * (i!=0));
             pThis->UpdateParticles();
-            task::sleep(10);
+
+            ss << "," << pThis->tracker.getAxial();
+            ss << "," << pThis->tracker.getHeading();
         }
-        // std::cout<<Brain.Timer.time(msec)<<", "<<pThis->tracker.getAxial()<<", "<<pThis->tracker.getHeading()<<", "<<Distance.objectDistance(inches) << std::endl;
-        //std::cout<<pThis->tracker.getX()<<", "<<pThis->tracker.getY()<<", "<<pThis->getX()<<", "<<pThis->getY()<<std::endl;
+        
+        ss << "," << pThis->dLeft.getDistance();
+        ss << "," << pThis->dFront.getDistance();
+        ss << "," << pThis->dRight.getDistance();
         pThis->StepMCL();
+        task::sleep(2); // 3 without prints
+        std::cout << ss.str() << std::endl;
+        std::cout.flush();
     } while (pThis->Running());
 
     return 0;

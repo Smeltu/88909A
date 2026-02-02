@@ -270,17 +270,34 @@ void defensive2() {
   theMCL.Start();
   Wing.set(true);
   Assistant.intakeFwd();
-  Auton.DriveStraight(25.6,55,100,15,true,__null,runLoader,16);
-  Auton.DriveStraight(32.2,320,100,15,true,__null,stopIntake,8);
+  Auton.DriveStraight(27.5,55,100,15,true,__null,runLoader,24);
+  Auton.Output(-35,-35);
+  wait(150,msec);
   runLoader();
+  Auton.DriveStraight(30.5,330,100,15,true,__null,stopIntake,8);
+  runLoader();
+  Loader.set(false);
   x = 75;
   std::cout<<theMCL.getX(false)<<std::endl;
   Auton.DriveStraight(-11,270,100,15,true,timeLim);
   Auton.Output(-20,-20);
   Assistant.trapdoorScore();
-  wait(1800,msec);
+  wait(1700,msec);
   Assistant.trapdoorScore();
-  wingMacro(270);
+  
+  double heading = 270;
+  x = 125;
+  Auton.DriveStraight(11.6,heading,50,30,true,timeLim,forceBreak,5.5);
+  x = 125;
+  Auton.DriveStraight(-8,heading+52,40,30,true,timeLim,forceBreak,1.5); // 5, 52
+  x = 75;
+  Auton.DriveStraight(-30,heading-45,50,30,true,timeLim,wingAndBreak,3); //heading-40
+  x = 30;
+  Auton.DriveStraight(-29,heading-5,60,30,true,timeLim,forceBreak,4); // 30
+  Auton.DriveStraight(-20,heading,100,15,true);
+  LeftDrive.stop(brakeType::hold);
+  RightDrive.stop(brakeType::hold);
+
   /*Auton.DriveStraight(25.6,55,100,15,true,__null,runLoader,16);
   Auton.DriveStraight(28.2,320,100,15,true,__null,stopIntake,8);
   runLoader();
