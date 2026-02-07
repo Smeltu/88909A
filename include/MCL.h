@@ -24,6 +24,11 @@ struct Segment {
     Segment(double X1, double Y1, double X2, double Y2): x1(X1), y1(Y1), x2(X2), y2(Y2) {} 
 };
 
+struct FieldMap {
+    std::vector<Circle> circles;
+    std::vector<Segment> segments;
+};
+
 // sensor with values relative to robot pose
 struct Sensor {
     double dx, dy;
@@ -42,8 +47,9 @@ private:
     Tracker &tracker;
     vex::task* mclTask = nullptr;
     std::vector<Pose> particles;
-    std::vector<Circle> circles;
-    std::vector<Segment> segments;
+    FieldMap mapDefault;
+    FieldMap mapBack;
+    std::vector<int> sensorMapIndex;
     distanceSub & dLeft;
     distanceSub & dFront;
     distanceSub & dRight;
@@ -71,8 +77,8 @@ private:
     void adjustDeadReckoning();
     void UpdateParticles();
     void StepMCL();
-    double expectedMeasurement(const Pose &p, double globalSensorDx, double globalSensorDy, double dx, double dy) const;
-    double raycastDistance(double ox, double oy, double dx, double dy) const;
+    double expectedMeasurement(const Pose &p, double globalSensorDx, double globalSensorDy, double dx, double dy, const FieldMap &map) const;
+    double raycastDistance(double ox, double oy, double dx, double dy, const FieldMap &map) const;
     bool rayCircle(double ox, double oy, double dx, double dy, const Circle &c, double &tOut) const;
     bool raySegment(double ox, double oy, double dx, double dy, const Segment &s, double &tOut) const;
     void resampleParticles();
@@ -85,6 +91,7 @@ public:
     {
         rng.seed(0);
         initMap();
+        initMapBack();
         initParticles(0, 0, 90);
     }
 
@@ -100,29 +107,55 @@ public:
     }
 
     void initMap() {
-        segments.emplace_back(0.5,0.5,143.5,0.5);
-        segments.emplace_back(143.5,0.5,143.5,143.5);
-        segments.emplace_back(143.5,143.5,0.5,143.5);
-        segments.emplace_back(0.5,143.5,0.5,0.5);
+        mapDefault.segments.emplace_back(0.5,0.5,143.5,0.5);
+        mapDefault.segments.emplace_back(143.5,0.5,143.5,143.5);
+        mapDefault.segments.emplace_back(143.5,143.5,0.5,143.5);
+        mapDefault.segments.emplace_back(0.5,143.5,0.5,0.5);
 
-        circles.emplace_back(24,3,2.5);
-        segments.emplace_back(26.828,48,24,50.828);
-        segments.emplace_back(24,50.828,21.172,48);
+        mapDefault.circles.emplace_back(24,3,2.5);
+        mapDefault.segments.emplace_back(26.828,48,24,50.828);
+        mapDefault.segments.emplace_back(24,50.828,21.172,48);
 
-        circles.emplace_back(24,141,2.5);
-        segments.emplace_back(26.828,96,24,93.172);
-        segments.emplace_back(24,93.172,21.172,96);
+        mapDefault.circles.emplace_back(24,141,2.5);
+        mapDefault.segments.emplace_back(26.828,96,24,93.172);
+        mapDefault.segments.emplace_back(24,93.172,21.172,96);
 
-        circles.emplace_back(120,3,2.5);
-        segments.emplace_back(117.172,48,120,50.828);
-        segments.emplace_back(120,50.828,122.828,48);
+        mapDefault.circles.emplace_back(120,3,2.5);
+        mapDefault.segments.emplace_back(117.172,48,120,50.828);
+        mapDefault.segments.emplace_back(120,50.828,122.828,48);
 
-        circles.emplace_back(120,141,2.5);
-        segments.emplace_back(117.172,96,120,93.172);
-        segments.emplace_back(120,93.172,122.828,96);
+        mapDefault.circles.emplace_back(120,141,2.5);
+        mapDefault.segments.emplace_back(117.172,96,120,93.172);
+        mapDefault.segments.emplace_back(120,93.172,122.828,96);
 
-        segments.emplace_back(71.646,69.172,69.172,71.646);
-        segments.emplace_back(74.828,72.354,72.354,74.828);
+        mapDefault.segments.emplace_back(71.646,69.172,69.172,71.646);
+        mapDefault.segments.emplace_back(74.828,72.354,72.354,74.828);
+    }
+
+    void initMapBack() {
+        mapBack.segments.emplace_back(0.5,0.5,143.5,0.5);
+        mapBack.segments.emplace_back(143.5,0.5,143.5,143.5);
+        mapBack.segments.emplace_back(143.5,143.5,0.5,143.5);
+        mapBack.segments.emplace_back(0.5,143.5,0.5,0.5);
+
+        mapBack.circles.emplace_back(24,3,2.5);
+        mapBack.segments.emplace_back(27.203,48,24,50.828);
+        mapBack.segments.emplace_back(24,50.828,21.547,48);
+
+        mapBack.circles.emplace_back(24,141,2.5);
+        mapBack.segments.emplace_back(27.203,96,24,93.172);
+        mapBack.segments.emplace_back(24,93.172,21.547,96);
+
+        mapBack.circles.emplace_back(120,3,2.5);
+        mapBack.segments.emplace_back(117.547,48,120,50.828);
+        mapBack.segments.emplace_back(120,50.828,123.203,48);
+
+        mapBack.circles.emplace_back(120,141,2.5);
+        mapBack.segments.emplace_back(117.547,96,120,93.172);
+        mapBack.segments.emplace_back(120,93.172,123.203,96);
+
+        mapBack.segments.emplace_back(71.646,69.172,69.172,71.646);
+        mapBack.segments.emplace_back(74.828,72.354,72.354,74.828);
     }
 
     void Start() {
@@ -130,12 +163,15 @@ public:
             running = true;
             if(dLeft.installed()) {
                 sensors.push_back(dLeft);
+                sensorMapIndex.push_back(0);
             }
             if(dFront.installed()) {
                 sensors.push_back(dFront);
+                sensorMapIndex.push_back(1);
             }
             if(dRight.installed()) {
                 sensors.push_back(dRight);
+                sensorMapIndex.push_back(0);
             }
             std::cout<<"MCL Sensor Count: "<<sensors.size()<<std::endl;
             lastAxial = tracker.getAxial();

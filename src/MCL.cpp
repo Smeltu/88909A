@@ -100,7 +100,10 @@ void MCL::StepMCL() {
 
     std::vector<int> validCount(particles.size(), sensors.size());
 
-    for (auto &sensor : sensors) {
+    for (size_t s = 0; s < sensors.size(); s++) {
+        auto &sensor = sensors[s];
+        const FieldMap &map = (sensorMapIndex[s] == 0) ? mapDefault : mapBack;
+
         // sensor raycast's dx and dy
         double dx = cos(deg2rad(heading + sensor.angleDeg()));
         double dy = sin(deg2rad(heading + sensor.angleDeg()));
@@ -108,12 +111,12 @@ void MCL::StepMCL() {
         // sensor's global position relative to particle
         double sensorDx = sensor.dx() * cos(deg2rad(heading)) - sensor.dy() * sin(deg2rad(heading));
         double sensorDy = sensor.dx() * sin(deg2rad(heading)) + sensor.dy() * cos(deg2rad(heading));
-    
+
 
         double measured = sensor.getDistance();
         for (size_t i = 0; i < particles.size(); i++) {
-            auto &p = particles[i]; 
-            double expected = expectedMeasurement(p, sensorDx, sensorDy, dx, dy);
+            auto &p = particles[i];
+            double expected = expectedMeasurement(p, sensorDx, sensorDy, dx, dy, map);
             double pMeasured = measured;
             if(quadrantFilter){
                 if (!sameQuadrant(p.x, p.y, p.x + sensorDx + dx * measured, p.y + sensorDy + dy * measured)) {
@@ -165,10 +168,10 @@ void MCL::StepMCL() {
     resampleParticles();
 }
 
-double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double globalSensorDy, double dx, double dy) const {
+double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double globalSensorDy, double dx, double dy, const FieldMap &map) const {
     double ox = p.x + globalSensorDx;
     double oy = p.y + globalSensorDy;
-    double measuredDist = raycastDistance(ox, oy, dx, dy);
+    double measuredDist = raycastDistance(ox, oy, dx, dy, map);
 
     if (quadrantFilter) {
         // compute endpoint of the ray
@@ -183,16 +186,16 @@ double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double glo
     return measuredDist;
 }
 
-double MCL::raycastDistance(double ox, double oy, double dx, double dy) const {
+double MCL::raycastDistance(double ox, double oy, double dx, double dy, const FieldMap &map) const {
 
     double best = maxDist;
 
-    for (auto &c : circles) {
+    for (auto &c : map.circles) {
         double t;
         if (rayCircle(ox, oy, dx, dy, c, t)) best = std::min(best, t);
     }
 
-    for (auto &s : segments) {
+    for (auto &s : map.segments) {
         double t;
         if (raySegment(ox, oy, dx, dy, s, t)) best = std::min(best, t);
     }
