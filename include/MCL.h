@@ -33,8 +33,8 @@ struct Sensor {
 
 // particle
 struct Pose {
-    double x, y, headingDeg, weight;
-    Pose(double X=0, double Y=0, double H=0): x(X), y(Y), headingDeg(H), weight(1.0) {}
+    double x, y, headingDeg, weight, logW;
+    Pose(double X=0, double Y=0, double H=0): x(X), y(Y), headingDeg(H), weight(1.0), logW(0.0) {}
 };
 
 class MCL {
@@ -49,6 +49,8 @@ private:
     distanceSub & dRight;
 
     Pose adjustedDeadReckoning = Pose(0, 0, 90);
+    double accDx = 0.0;
+    double accDy = 0.0;
 
     bool running = false;
     double lastAxial;
@@ -62,8 +64,8 @@ private:
     std::vector<distanceSub> sensors;
 
     std::default_random_engine rng;
-    std::normal_distribution<double> moveNoise = std::normal_distribution<double>(0.0, 0.05);
-    std::normal_distribution<double> angNoise = std::normal_distribution<double>(0.0, 0.01); // in radians
+    std::normal_distribution<double> moveNoise = std::normal_distribution<double>(0.0, 0.05 * sqrt(10));
+    std::normal_distribution<double> lateralNoise = std::normal_distribution<double>(0.0, 0.3 * sqrt(10));
     std::normal_distribution<double> resampleNoise = std::normal_distribution<double>(0.0, 0.5);
 
     void adjustDeadReckoning();
@@ -78,7 +80,7 @@ private:
     static int MCLThread(void *pVoid);
 
 public:
-    MCL(Tracker & t, distanceSub & Left, distanceSub & Front, distanceSub & Right, bool quadrantF = false, int nParticles=500, double sigma=2.0, double maxD=40.0)
+    MCL(Tracker & t, distanceSub & Left, distanceSub & Front, distanceSub & Right, bool quadrantF = false, int nParticles=500, double sigma=1.5, double maxD=60.0)
         : tracker(t), dLeft (Left), dFront (Front), dRight (Right), quadrantFilter(quadrantF), numParticles(nParticles), sensorSigma(sigma), maxDist(maxD)
     {
         rng.seed(0);
@@ -139,6 +141,8 @@ public:
             lastAxial = tracker.getAxial();
             lastLateral = tracker.getLateral();
             lastAngleDeg = tracker.getHeading();
+            accDx = 0.0;
+            accDy = 0.0;
             initParticles(tracker.getX(),tracker.getY(),lastAngleDeg);
 
             if (!mclTask) mclTask = new vex::task(MCLThread, this);
@@ -160,7 +164,7 @@ public:
 
         if(sumW <= 0 || particles.size() == 0) return adjustedDeadReckoning;
 
-        return Pose(sumX/sumW, sumY/sumW, particles.front().headingDeg);
+        return Pose(sumX/sumW, sumY/sumW, adjustedDeadReckoning.headingDeg);
     }
 
     double getVarX() {
@@ -195,11 +199,13 @@ public:
 
     void setX(double x) {
         adjustedDeadReckoning.x = x;
+        accDx = 0;
         for (auto &p : particles) p.x = x;
     }
 
     void setY(double y) {
         adjustedDeadReckoning.y = y;
+        accDy = 0;
         for (auto &p : particles) p.y = y;
     }
 

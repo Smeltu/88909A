@@ -17,7 +17,6 @@ class RobotController {
   private: motor_group & m_LeftDrive;
   motor_group & m_RightDrive;
   Tracker & m_Tracker;
-  double TargetAngle(double dX, double dY, double Angle);
 
   // Event handling member and functions
   vex::mutex m_csEvent;

@@ -15,6 +15,7 @@
 #include "main.h"
 #include <time.h>
 #include "RobotController.h"
+#include "MCLController.h"
 #include "constants.h"
 #include "Image.h"
 #include "MCL.h"
@@ -31,7 +32,7 @@ const int solo2 = 6;
 const int ski = 7;
 const int tests = 8;
 
-int autonMode = ofs; // change this for different autons
+int autonMode = ski; // change this for different autons
 // FOR QUADRANT FILTER, WHAT TO DO FOR SOLO WP
 
 double setRotation = 0;
@@ -41,9 +42,10 @@ DriverController dc;
  
 vex::competition Competition;
 Assist Assistant(false /*abs(autonMode-5) <= 1*/);
-Tracker theTracker(LeftDrive, RightDrive, Inertial, Axial, Axial2, Lateral, Assistant.isMirrored());
-MCL theMCL(theTracker, DistanceLeft, DistanceFront, DistanceRight, true, 500, 1.0); // for now, if autonMode<7, only skills and test are no quadrant  filters
+Tracker theTracker(LeftDrive, RightDrive, Inertial, Axial, Axial2, Lateral, Assistant.isMirrored()); // 300 particles
+MCL theMCL(theTracker, DistanceLeft, DistanceFront, DistanceRight, autonMode<7, 300); // for now, if autonMode<7, only skills and test are no quadrant  filters
 RobotController Auton(LeftDrive, RightDrive, theTracker);
+MCLController Auton2(LeftDrive, RightDrive, theTracker, theMCL);
 
 //autonomous
 void auton(void) {

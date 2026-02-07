@@ -5,11 +5,13 @@
 #include "Tracker.h"
 #include "RobotController.h"
 #include "MCL.h"
+#include "MCLController.h"
 
 using namespace vex;
 
 extern Tracker theTracker;
 extern RobotController Auton;
+extern MCLController Auton2;
 extern Assist Assistant;
 
 extern MCL theMCL;
@@ -89,18 +91,31 @@ bool earlyRotateBreak() {
 
 void macro() {
   isMacroOn = true;
+  if(autonMode==7) {
+    Assistant.intakeStop();
+    Assistant.intakeFwd();
+    Assistant.resetTrapdoor();
+    Auton.Output(45,65);
+    for(int i=0;i<10;i++) {
+      wait(100,msec);
+      if(isBPressed()) {
+        break;
+      }
+    }
+    isMacroOn = false;
+  } else {
+    double heading = theTracker.getHeading();
+    t = 75;
+    Auton.DriveStraight(8,heading,50,30,true,cancelMacroOrTimeLimit,forceTimeBreak,5.5);
+    t = 75;
+    Auton.DriveStraight(-5,heading+50,40,30,true,cancelMacroOrTimeLimit,forceTimeBreak,1.5);
+    t = 75;
+    Auton.DriveStraight(-30,heading-40,50,30,true,cancelMacroOrTimeLimit,wingAndForceBreak,3);
+    t = 30;
+    Auton.DriveStraight(-30,heading-5,60,30,true,cancelMacroOrTimeLimit,forceTimeBreak,4);
 
-  double heading = theTracker.getHeading();
-  t = 75;
-  Auton.DriveStraight(8,heading,50,30,true,cancelMacroOrTimeLimit,forceTimeBreak,5.5);
-  t = 75;
-  Auton.DriveStraight(-5,heading+50,40,30,true,cancelMacroOrTimeLimit,forceTimeBreak,1.5);
-  t = 75;
-  Auton.DriveStraight(-30,heading-40,50,30,true,cancelMacroOrTimeLimit,wingAndForceBreak,3);
-  t = 30;
-  Auton.DriveStraight(-30,heading-5,60,30,true,cancelMacroOrTimeLimit,forceTimeBreak,4);
-
-  isMacroOn = false;
+    isMacroOn = false;
+  }
 }
 
 /*void toggleColorSort() {
@@ -132,8 +147,8 @@ void DriverController::Run(vex::competition Competition) {
   Controller1.ButtonDown.pressed(macro); // ButtonB is cancel
 
   theTracker.Start();
-  Auton.Init(59,24.5,90);
-  theMCL.Start(); //takes pos from tracker. CURRENTLY NOT USED BY AUTO
+  Auton2.Init(59,24.5,90);
+  theMCL.Stop();
 
   Wing.set(true);
 
@@ -141,9 +156,10 @@ void DriverController::Run(vex::competition Competition) {
     while(Inertial.isCalibrating()) {
       wait(50,msec);
     }
-    toggleLoader();
     Assistant.intakeFwd();
-    Auton.DriveStraight(-4.5,180,70,15,true);
+    t = 200;
+    Auton.DriveStraight(26.2,125,100,15,true,timeLimit,toggleLoader,10);
+    toggleLoader();
     t = 180;//150;//120;
     /*Auton.DriveStraight(50,180,42,42,true,timeLimit,toggleLoader,3);
     t = 50;
@@ -182,9 +198,9 @@ void DriverController::Run(vex::competition Competition) {
     }*/
     //std::cout<<theTracker.getX()<<", "<<theTracker.getY()<<", "<<theTracker.getHeading()<<"\n";
     if(i%50==0) {
-      //std::cout<<theTracker.getX()<<", "<<theTracker.getY()<<", "<<theMCL.getX(true)<<", "<<theMCL.getY(true)<<std::endl;
-      //std::cout<<DistanceLeft.getDistance()<<" "<<DistanceRight.getDistance()<<std::endl; 
-      // std::cout<<theTracker.getRotation() - setRotation <<", "<<Axial.getPosition()<<", "<<Axial.position(degrees)<<std::endl;
+      //std::cout<<theMCL.getX()<<", "<<theMCL.getY()<<std::endl;
+      //std::cout<<DistanceLeft.getDistance()<<" "<<DistanceFront.getDistance()<<" "<<DistanceRight.getDistance()<<std::endl; 
+      //std::cout<<theTracker.getRotation() - setRotation <<", "<<Axial.getPosition()<<", "<<Axial.position(degrees)<<std::endl;
     }
     if(i%2==0) {
       //std::cout<<IntakeA.velocity(vex::percentUnits::pct)<<std::endl;

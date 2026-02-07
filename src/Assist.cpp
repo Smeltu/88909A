@@ -86,12 +86,12 @@ void Assist::RunIntake() {
 
   // Control intake motor based on conditions
   if((forw && counter > 0)) {
-    if(counter > 20 && counter <= 36) {
-      Intake.spin(forward, fmax(8, counter / 3.0), vex::voltageUnits::volt);
+    if(counter >= 20) {
+      Intake.spin(forward, 5, vex::voltageUnits::volt);
     } else {
       Intake.spin(forward, 12, vex::voltageUnits::volt);
     }
   } else {
-    Intake.spin(reverse, 12, vex::voltageUnits::volt);
+    Intake.spin(reverse, 9, vex::voltageUnits::volt);
   }
 }

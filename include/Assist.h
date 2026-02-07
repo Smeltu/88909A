@@ -89,7 +89,6 @@ class Assist {
       TrapdoorB.set(true);
       intakeStop();
       intakeFwd();
-      setCounter(45);
     } else {
       TrapdoorA.set(true);
       TrapdoorB.set(false);

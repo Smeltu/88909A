@@ -14,27 +14,27 @@ motor LeftDriveMotorA = motor(PORT10, ratio6_1, true); //10
 motor LeftDriveMotorB = motor(PORT13, ratio6_1, false);  //13
 motor LeftDriveMotorC = motor(PORT21, ratio6_1, true); //21
 motor RightDriveMotorA = motor(PORT16, ratio6_1, false);
-motor RightDriveMotorB = motor(PORT2, ratio6_1, true); //2
+motor RightDriveMotorB = motor(PORT15, ratio6_1, true); //2
 motor RightDriveMotorC = motor(PORT11, ratio6_1, false); //11
 
 motor_group LeftDrive = motor_group(LeftDriveMotorA, LeftDriveMotorB, LeftDriveMotorC);
 motor_group RightDrive = motor_group(RightDriveMotorA, RightDriveMotorB, RightDriveMotorC);
 
 motor IntakeA = motor(PORT9, ratio6_1, true); //6
-motor IntakeB = motor(PORT5, ratio18_1, false);
+motor IntakeB = motor(PORT3, ratio18_1, false);
 motor_group Intake = motor_group(IntakeA, IntakeB);
 
-inertial Inertial = inertial(PORT6,turnType::left); //11
+inertial Inertial = inertial(PORT12,turnType::left); //11
 // optical Optical = optical(PORT20);
 
 distance Distance = distance(PORT17); // TODO: REPLACE ONCE DONE
 distanceSub DistanceLeft = distanceSub(PORT17, 2, 6.22, 90, 0.9653348); // 0.9653348
-distanceSub DistanceRight = distanceSub(PORT7, 0.5, -4.4, 270, 0.9961945); //-4.05, 0.9961945
-distanceSub DistanceFront = distanceSub(PORT20, -3.375, -5.93, 180, 0.9533706); // update coords
+distanceSub DistanceRight = distanceSub(PORT8, 0.5, -4.4, 270, 0.9961945); //-4.05, 0.9961945
+distanceSub DistanceFront = distanceSub(PORT20, -5, 0.3, 180, 0.996239); // -3.375, -5.93
 
 rotSub Axial = rotSub(PORT18, false, 1.1, 0.75, true);
 rotSub Axial2 = rotSub(PORT1, true, 0, 0, true);
-rotSub Lateral = rotSub(PORT19, true, 0, 0, false); //0.75, -0.75
+rotSub Lateral = rotSub(PORT7, true, 0, 0, false); //0.75, -0.75
 controller Controller1 = controller(primary);
 digital_out Loader = digital_out(Brain.ThreeWirePort.A);
 digital_out Wing = digital_out(Brain.ThreeWirePort.C);

@@ -13,8 +13,8 @@ void MCL::adjustDeadReckoning() {
     double varX = getVarX();
     double varY = getVarY();
 
-    const double good = 50.0;
-    const double bad  = 150.0;
+    const double good = 1.25;
+    const double bad  = 2.5;
     double trustX, trustY;
 
     if (varX <= good) trustX = 1.0;
@@ -25,7 +25,7 @@ void MCL::adjustDeadReckoning() {
     else if (varY >= bad) trustY = 0.0;
     else trustY = (bad - varY) / (bad - good);
 
-    const double baseAlpha = 0.1;
+    const double baseAlpha = 0.3;
     double alphaX = baseAlpha * trustX;
     double alphaY = baseAlpha * trustY;
 
@@ -63,21 +63,8 @@ void MCL::UpdateParticles() {
     double dx = localY * cos(radians) + localX * -sin(radians);
     double dy = localY * sin(radians) + localX * cos(radians);
 
-    for (auto &p : particles) {
-        // add noise to magnitude via scaling and noise to direction via Taylor approx (to be safe)
-        double scale_p = 1.0 + moveNoise(rng);
-        double eps_p = angNoise(rng);
-
-        double sinE = eps_p; // linear approx
-        double cosE = 1.0 - eps_p * eps_p / 2.0; //  second order approx
-
-        double dx_p = scale_p * (dx * cosE - dy * sinE);
-        double dy_p = scale_p * (dx * sinE + dy * cosE);
-
-        p.x += dx_p;
-        p.y += dy_p;
-        p.headingDeg = angle;
-    }
+    accDx += dx;
+    accDy += dy;
 
     adjustedDeadReckoning.x += dx;
     adjustedDeadReckoning.y += dy;
@@ -90,12 +77,26 @@ void MCL::UpdateParticles() {
 
 void MCL::StepMCL() {
 
-    double sumW = 0;
     for(auto &p : particles) {
-        p.weight = 1.0;
+        p.logW = 0.0;
     }
+
+    double latDx = -accDy;
+    double latDy = accDx;
+
+    for (auto &p : particles) {
+        double scale = 1.0 + moveNoise(rng);
+        double latNoise = lateralNoise(rng);
+
+        p.x += scale * accDx + latDx * latNoise;
+        p.y += scale * accDy + latDy * latNoise;
+    }
+
+    accDx = 0;
+    accDy = 0;
+
     double mult = 1 / (2.0 * sensorSigma * sensorSigma);
-    double heading = particles.front().headingDeg;
+    double heading = adjustedDeadReckoning.headingDeg;
 
     std::vector<int> validCount(particles.size(), sensors.size());
 
@@ -114,7 +115,6 @@ void MCL::StepMCL() {
             auto &p = particles[i]; 
             double expected = expectedMeasurement(p, sensorDx, sensorDy, dx, dy);
             double pMeasured = measured;
-            // effectively skips sensor if out of quadrant, might cause bias
             if(quadrantFilter){
                 if (!sameQuadrant(p.x, p.y, p.x + sensorDx + dx * measured, p.y + sensorDy + dy * measured)) {
                     pMeasured = maxDist;
@@ -124,9 +124,8 @@ void MCL::StepMCL() {
             if (expected > maxDist) expected = maxDist;
 
             double err = expected - pMeasured;
-            double likelihood = exp(-err * err * mult);
 
-            p.weight *= likelihood;
+            p.logW -= err * err * mult;
         }
     }
     for (size_t i = 0; i < particles.size(); i++) {
@@ -134,27 +133,41 @@ void MCL::StepMCL() {
         int nValid = validCount[i];
 
         if (nValid == 0) {
-            p.weight = 1.0 / numParticles;
+            p.logW = -log(particles.size());
         } else {
             // normalize for number of contributing sensors
-            p.weight = pow(p.weight, 1.0 / nValid);
+            p.logW /= nValid;
         }
+    }
+
+    double maxLogW = -1e300;
+    for (auto &p : particles) {
+        maxLogW = fmax(maxLogW, p.logW);
+    }
+
+    double sumW = 0.0;
+    for (auto &p : particles) {
+        p.weight = exp(p.logW - maxLogW);
         sumW += p.weight;
     }
 
     if (sumW <= 0) {
-        for (auto &p : particles) p.weight = 1.0 / numParticles;
+        for (auto &p : particles) {
+            p.weight = 1.0 / numParticles;
+        }
     } else {
-        for (auto &p : particles) p.weight /= sumW;
+        for (auto &p : particles) {
+            p.weight /= sumW;
+        }
     }
 
-    resampleParticles();
     adjustDeadReckoning();
+    resampleParticles();
 }
 
 double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double globalSensorDy, double dx, double dy) const {
-    double ox = p.x + globalSensorDx;//sensor.dx() * cos(deg2rad(p.headingDeg)) - sensor.dy() * sin(deg2rad(p.headingDeg));
-    double oy = p.y + globalSensorDy;//sensor.dx() * sin(deg2rad(p.headingDeg)) + sensor.dy() * cos(deg2rad(p.headingDeg));
+    double ox = p.x + globalSensorDx;
+    double oy = p.y + globalSensorDy;
     double measuredDist = raycastDistance(ox, oy, dx, dy);
 
     if (quadrantFilter) {
@@ -188,19 +201,27 @@ double MCL::raycastDistance(double ox, double oy, double dx, double dy) const {
 }
 
 bool MCL::rayCircle(double ox, double oy, double dx, double dy, const Circle &c, double &tOut) const {
-    double fx = ox - c.x, fy = oy - c.y;
-    double a = dx*dx + dy*dy;
-    double b = 2*(fx*dx + fy*dy);
-    double cc = fx*fx + fy*fy - c.r*c.r;
-    double disc = b*b - 4*a*cc;
-    if (disc < 0) return false;
-    double sq = sqrt(disc);
-    double t1 = (-b - sq)/(2*a);
-    double t2 = (-b + sq)/(2*a);
-    tOut = 1e9;
-    if (t1 >= 0) tOut = t1;
-    if (t2 >= 0) tOut = std::min(tOut, t2);
-    return tOut < 1e9;
+    double cx = c.x - ox;
+    double cy = c.y - oy;
+
+    double proj = cx * dx + cy * dy;
+
+    // if circle is behind ray, no hit
+    if (proj < 0) return false;
+
+    double closest2 = (cx*cx + cy*cy) - proj*proj;
+    double r2 = c.r * c.r;
+
+    // miss
+    if (closest2 > r2) return false;
+
+    double thc = sqrt(r2 - closest2);
+
+    tOut = proj - thc;
+
+    if (tOut < 0) tOut = proj + thc;
+
+    return tOut >= 0;
 }
 
 bool MCL::raySegment(double ox,double oy,double dx,double dy,const Segment &s,double &tOut) const {
@@ -209,8 +230,9 @@ bool MCL::raySegment(double ox,double oy,double dx,double dy,const Segment &s,do
     if (fabs(det) < 1e-9) return false;
     double cx = s.x1 - ox, cy = s.y1 - oy;
     double t = (cx*(-ry) - cy*(-rx))/det;
+    if (t < 0) return false;
     double u = (dx*cy - dy*cx)/det;
-    if (t >= 0 && u >= 0 && u <= 1) { tOut = t; return true; }
+    if (u >= 0 && u <= 1) { tOut = t; return true; }
     return false;
 }
 
@@ -242,18 +264,7 @@ void MCL::resampleParticles() {
         double u = r + m * 1.0 / particles.size();
         while (u > cdf[i] && i < particles.size()-1) i++;
         Pose base = particles[i];
-
-        // if out of bounds, randomly respawn
-        if (base.x < 0 || base.x > 144 || base.y < 0 || base.y > 144) {
-            int qx = (base.x < 72) ? 0 : 1;
-            int qy = (base.y < 72) ? 0 : 1;
-            std::uniform_real_distribution<double> uX(qx*72+5, (qx+1)*72-5);
-            std::uniform_real_distribution<double> uY(qy*72+5, (qy+1)*72-5);
-            base.x = uX(rng);
-            base.y = uY(rng);
-        }
-
-        newParticles.emplace_back(base.x + resampleNoise(rng) * mult, base.y + resampleNoise(rng) * mult, base.headingDeg);
+        newParticles.emplace_back(base.x + resampleNoise(rng) * mult, base.y + resampleNoise(rng) * mult);
     }
 
     particles = newParticles;
@@ -264,24 +275,27 @@ int MCL::MCLThread(void *pVoid) {
     MCL *pThis = (MCL*) pVoid;
 
     do {
-        std::stringstream ss;
-        ss << (Brain.Timer.time(msec));
+        //std::cout.flush();
+        //std::stringstream ss;
+        //ss << (Brain.Timer.time(msec));
 
         for(int i=0;i<10;i++) {
             task::sleep(10 * (i!=0));
             pThis->UpdateParticles();
 
-            ss << "," << pThis->tracker.getAxial();
-            ss << "," << pThis->tracker.getHeading();
+            //ss << "," << pThis->tracker.getAxial();
+            //ss << "," << pThis->tracker.getHeading();
         }
         
-        ss << "," << pThis->dLeft.getDistance();
-        ss << "," << pThis->dFront.getDistance();
-        ss << "," << pThis->dRight.getDistance();
+        //ss << "," << pThis->dLeft.getDistance();
+        //ss << "," << pThis->dFront.getDistance();
+        //ss << "," << pThis->dRight.getDistance();
+
         pThis->StepMCL();
-        task::sleep(2); // 3 without prints
-        std::cout << ss.str() << std::endl;
-        std::cout.flush();
+
+        //std::cout << ss.str() << std::endl;
+        //std::cout.flush();
+        task::sleep(5);
     } while (pThis->Running());
 
     return 0;
