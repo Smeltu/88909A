@@ -25,14 +25,14 @@ using namespace vex;
 
 const int ofs = 1; //upper midgoal side
 const int def = 2; //lower midgoal side
-const int solo = 3;//solo
-const int ofs2 = 4;
-const int def2 = 5;
-const int solo2 = 6;
+const int solo = 3; //solo
+const int ofs2 = 4; // 4 ball
+const int def2 = 5; // also 4 ball
+const int solo2 = 6; //solo alt (empty)
 const int ski = 7;
 const int tests = 8;
 
-int autonMode = ski; // change this for different autons
+int autonMode = ofs; // change this for different autons
 // FOR QUADRANT FILTER, WHAT TO DO FOR SOLO WP
 
 double setRotation = 0;

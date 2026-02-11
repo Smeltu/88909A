@@ -84,12 +84,19 @@ void MCL::StepMCL() {
     double latDx = -accDy;
     double latDy = accDx;
 
+    std::uniform_real_distribution<double> dist(4, 140);
     for (auto &p : particles) {
         double scale = 1.0 + moveNoise(rng);
         double latNoise = lateralNoise(rng);
 
         p.x += scale * accDx + latDx * latNoise;
         p.y += scale * accDy + latDy * latNoise;
+
+        // randomly place in field
+        if(p.x <= 0 || p.x >= 144 || p.y <= 0 || p.y >= 144) {
+            p.x = dist(rng);
+            p.y = dist(rng);
+        }
     }
 
     accDx = 0;
@@ -100,14 +107,51 @@ void MCL::StepMCL() {
 
     std::vector<int> validCount(particles.size(), sensors.size());
 
+    double headingCos = cos(deg2rad(heading));
+    double headingSin = sin(deg2rad(heading));
+
+
+    
+    std::set<std::pair<int,int>> occupiedCells;
+    for(auto &p : particles) {
+        // safe since i replace points out of range earlier in this function
+        occupiedCells.emplace(int(p.x / CELL_SIZE),int(p.y / CELL_SIZE));
+    }
+
+    // TODO: integrate quadrant code with this (aka also filter by quadrant/for solo, specific squares, and may be able to remove the check later in expecteddistance func)
+    tempCircleIds.clear();
+    tempSegmentIds.clear();
+    int neighborLim = int(ceil((maxDist + CELL_SIZE) / CELL_SIZE));
+    double maxDistCellSquared = maxDist * maxDist / (CELL_SIZE * CELL_SIZE);
+    for (auto &[gx,gy] : occupiedCells) {
+        for(int i = std::max(gx - neighborLim, 0); i <= std::min(gx + neighborLim, GRID_W - 1); i++) {
+            for(int j = std::max(gy - neighborLim, 0); j <= std::min(gy + neighborLim, GRID_H - 1); j++) {
+                int dx = std::max(abs(gx - i) - 1, 0);
+                int dy = std::max(abs(gy - j) - 1, 0);
+                if(dx * dx + dy * dy > maxDistCellSquared) {
+                    continue;
+                }
+                if (!sameQuadrant((gx + 0.5)*CELL_SIZE,(gy + 0.5)*CELL_SIZE,(i + 0.5)*CELL_SIZE,(j + 0.5)*CELL_SIZE)) { // effectively ignores quadrants that you do not have any points in (should still work if u have points in multiple quadrants at once)
+                    continue;
+                }
+                if(autonMode == 3 || autonMode == 6) { // FOR SOLOS
+                    if(gx >= 9 && gy <= 2) {
+                        continue;
+                    }
+                }
+                for (int c : grid[i][j].circleIds) tempCircleIds.insert(c);
+                for (int s : grid[i][j].segmentIds) tempSegmentIds.insert(s);
+            }
+        }
+    }
     for (auto &sensor : sensors) {
         // sensor raycast's dx and dy
         double dx = cos(deg2rad(heading + sensor.angleDeg()));
         double dy = sin(deg2rad(heading + sensor.angleDeg()));
 
         // sensor's global position relative to particle
-        double sensorDx = sensor.dx() * cos(deg2rad(heading)) - sensor.dy() * sin(deg2rad(heading));
-        double sensorDy = sensor.dx() * sin(deg2rad(heading)) + sensor.dy() * cos(deg2rad(heading));
+        double sensorDx = sensor.dx() * headingCos - sensor.dy() * headingSin;
+        double sensorDy = sensor.dx() * headingSin + sensor.dy() * headingCos;
     
 
         double measured = sensor.getDistance();
@@ -117,8 +161,8 @@ void MCL::StepMCL() {
             double pMeasured = measured;
             if(quadrantFilter){
                 if (!sameQuadrant(p.x, p.y, p.x + sensorDx + dx * measured, p.y + sensorDy + dy * measured)) {
-                    pMeasured = maxDist;
                     validCount[i]--;
+                    continue;
                 }
             }
             if (expected > maxDist) expected = maxDist;
@@ -128,12 +172,13 @@ void MCL::StepMCL() {
             p.logW -= err * err * mult;
         }
     }
+    double logSize = log(particles.size());
     for (size_t i = 0; i < particles.size(); i++) {
         auto &p = particles[i];
         int nValid = validCount[i];
 
         if (nValid == 0) {
-            p.logW = -log(particles.size());
+            p.logW = -logSize;
         } else {
             // normalize for number of contributing sensors
             p.logW /= nValid;
@@ -170,7 +215,7 @@ double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double glo
     double oy = p.y + globalSensorDy;
     double measuredDist = raycastDistance(ox, oy, dx, dy);
 
-    if (quadrantFilter) {
+    /*if (quadrantFilter) {
         // compute endpoint of the ray
         double ex = ox + measuredDist * dx;
         double ey = oy + measuredDist * dy;
@@ -178,7 +223,7 @@ double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double glo
         if(!sameQuadrant(p.x, p.y, ex, ey)) {
             return maxDist;
         }
-    }
+    }*/
     
     return measuredDist;
 }
@@ -187,14 +232,14 @@ double MCL::raycastDistance(double ox, double oy, double dx, double dy) const {
 
     double best = maxDist;
 
-    for (auto &c : circles) {
+    for (int c : tempCircleIds) {
         double t;
-        if (rayCircle(ox, oy, dx, dy, c, t)) best = std::min(best, t);
+        if (rayCircle(ox, oy, dx, dy, circles[c], t)) best = std::min(best, t);
     }
 
-    for (auto &s : segments) {
+    for (int s : tempSegmentIds) {
         double t;
-        if (raySegment(ox, oy, dx, dy, s, t)) best = std::min(best, t);
+        if (raySegment(ox, oy, dx, dy, segments[s], t)) best = std::min(best, t);
     }
 
     return best;

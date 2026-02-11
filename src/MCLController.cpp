@@ -17,6 +17,7 @@ BreakTimer dsLarge2 = BreakTimer(1.5, 0.5);
 
 //rotateTo
 PID rtPID2 = PID(2.6, 30, 0.07, 10); //2.6, 30, 0.07, 10 -> 2000
+PID rePID2 = PID(75.0, 20.0, 0); // for adjusting drivetrain speeds
 BreakTimer rtSmall2 = BreakTimer(0.5, 0.1);
 BreakTimer rtLarge2 = BreakTimer(1, 0.3);
 
@@ -100,6 +101,9 @@ void MCLController::RotateTo(double TargetAngle, Trigger StopTrigger, Event posi
   double lastError = error;
 
   rtPID2.start(error);
+  double rateError = 0;
+  double startSum = (m_LeftDrive.position(degrees) + m_RightDrive.position(degrees)) * degreesToInches;
+  rePID2.start(rateError);
 
   rtSmall2.reset();
   rtLarge2.reset();
@@ -115,6 +119,9 @@ void MCLController::RotateTo(double TargetAngle, Trigger StopTrigger, Event posi
     }
 
     error = m_Tracker.angleError(TargetAngle);
+    double rateError = (m_LeftDrive.position(degrees) + m_RightDrive.position(degrees)) * degreesToInches - startSum;
+    //std::cout<<rateError<<std::endl;
+
     if(error * lastError <= 0) { //reset integral if past target
       rtPID2.start(error);
     }
@@ -125,9 +132,13 @@ void MCLController::RotateTo(double TargetAngle, Trigger StopTrigger, Event posi
         break;
       }
     }
-
-    double speed = range(rtPID2.calculate(error), 10);
-    Output(-speed, speed);
+    
+    double a = range(rePID2.calculate(rateError));
+    if(error < 10) {
+      a = 0;
+    }
+    double speed = range(rtPID2.calculate(error), 15);
+    Output(-speed-a, speed-a);
     lastError = error;
     vex::task::sleep(10);
   }
