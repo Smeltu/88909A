@@ -106,11 +106,11 @@ void macro() {
   } else {
     double heading = theTracker.getHeading();
     t = 75;
-    Auton.DriveStraight(8,heading,50,30,true,cancelMacroOrTimeLimit,forceTimeBreak,5.5);
+    Auton.DriveStraight(10,heading,50,30,true,cancelMacroOrTimeLimit,forceTimeBreak,7);
     t = 75;
-    Auton.DriveStraight(-5,heading+50,40,30,true,cancelMacroOrTimeLimit,forceTimeBreak,1.5);
+    Auton.DriveStraight(-8,heading+50,40,30,true,cancelMacroOrTimeLimit,forceTimeBreak,3.8);
     t = 75;
-    Auton.DriveStraight(-30,heading-40,50,30,true,cancelMacroOrTimeLimit,wingAndForceBreak,3);
+    Auton.DriveStraight(-30,heading-45,50,30,true,cancelMacroOrTimeLimit,wingAndForceBreak,3);
     t = 30;
     Auton.DriveStraight(-30,heading-5,60,30,true,cancelMacroOrTimeLimit,forceTimeBreak,4);
 
@@ -148,7 +148,7 @@ void DriverController::Run(vex::competition Competition) {
 
   theTracker.Start();
   Auton2.Init(59,24.5,90);
-  theMCL.Stop();
+  //theMCL.Stop();
 
   Wing.set(true);
 
@@ -198,6 +198,7 @@ void DriverController::Run(vex::competition Competition) {
     }*/
     //std::cout<<theTracker.getX()<<", "<<theTracker.getY()<<", "<<theTracker.getHeading()<<"\n";
     if(i%50==0) {
+      //std::cout<<DistanceRight.getDistance()-DistanceRight.dy()+0.5<<std::endl;
       //std::cout<<theMCL.getX()<<", "<<theMCL.getY()<<std::endl;
       //std::cout<<DistanceLeft.getDistance()<<" "<<DistanceFront.getDistance()<<" "<<DistanceRight.getDistance()<<std::endl; 
       //std::cout<<theTracker.getRotation() - setRotation <<", "<<Axial.getPosition()<<", "<<Axial.position(degrees)<<std::endl;

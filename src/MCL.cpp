@@ -1,4 +1,5 @@
 #include "MCL.h"
+#include "global.h"
 #include <algorithm>
 #include <cmath>
 #include <vex.h>
@@ -84,12 +85,19 @@ void MCL::StepMCL() {
     double latDx = -accDy;
     double latDy = accDx;
 
+    std::uniform_real_distribution<double> dist(4, 140);
     for (auto &p : particles) {
         double scale = 1.0 + moveNoise(rng);
         double latNoise = lateralNoise(rng);
 
         p.x += scale * accDx + latDx * latNoise;
         p.y += scale * accDy + latDy * latNoise;
+
+        // randomly place in field if out of bounds
+        if(p.x <= 0 || p.x >= 144 || p.y <= 0 || p.y >= 144) {
+            p.x = dist(rng);
+            p.y = dist(rng);
+        }
     }
 
     accDx = 0;
@@ -100,18 +108,51 @@ void MCL::StepMCL() {
 
     std::vector<int> validCount(particles.size(), sensors.size());
 
+    double headingCos = cos(deg2rad(heading));
+    double headingSin = sin(deg2rad(heading));
+
+    // compute occupied grid cells from particle positions
+    std::set<std::pair<int,int>> occupiedCells;
+    for(auto &p : particles) {
+        occupiedCells.emplace(int(p.x / CELL_SIZE),int(p.y / CELL_SIZE));
+    }
+
+    // collect grid candidates for each map
+    auto collectCandidates = [&](FieldMap &fm) {
+        fm.tempCircleIds.clear();
+        fm.tempSegmentIds.clear();
+        int neighborLim = int(ceil((maxDist + CELL_SIZE) / CELL_SIZE));
+        double maxDistCellSquared = maxDist * maxDist / (CELL_SIZE * CELL_SIZE);
+        for (auto &[gx,gy] : occupiedCells) {
+            for(int i = std::max(gx - neighborLim, 0); i <= std::min(gx + neighborLim, GRID_W - 1); i++) {
+                for(int j = std::max(gy - neighborLim, 0); j <= std::min(gy + neighborLim, GRID_H - 1); j++) {
+                    int dx = std::max(abs(gx - i) - 1, 0);
+                    int dy = std::max(abs(gy - j) - 1, 0);
+                    if(dx * dx + dy * dy > maxDistCellSquared) continue;
+                    if (!sameQuadrant((gx+0.5)*CELL_SIZE,(gy+0.5)*CELL_SIZE,(i+0.5)*CELL_SIZE,(j+0.5)*CELL_SIZE)) continue;
+                    if(autonMode == 3 || autonMode == 6) {
+                        if(gx >= 9 && gy <= 2) continue;
+                    }
+                    for (int c : fm.grid[i][j].circleIds) fm.tempCircleIds.insert(c);
+                    for (int s : fm.grid[i][j].segmentIds) fm.tempSegmentIds.insert(s);
+                }
+            }
+        }
+    };
+    collectCandidates(mapDefault);
+    collectCandidates(mapBack);
+
     for (size_t s = 0; s < sensors.size(); s++) {
         auto &sensor = sensors[s];
-        const FieldMap &map = (sensorMapIndex[s] == 0) ? mapDefault : mapBack;
+        FieldMap &map = (sensorMapIndex[s] == 0) ? mapDefault : mapBack;
 
         // sensor raycast's dx and dy
         double dx = cos(deg2rad(heading + sensor.angleDeg()));
         double dy = sin(deg2rad(heading + sensor.angleDeg()));
 
         // sensor's global position relative to particle
-        double sensorDx = sensor.dx() * cos(deg2rad(heading)) - sensor.dy() * sin(deg2rad(heading));
-        double sensorDy = sensor.dx() * sin(deg2rad(heading)) + sensor.dy() * cos(deg2rad(heading));
-
+        double sensorDx = sensor.dx() * headingCos - sensor.dy() * headingSin;
+        double sensorDy = sensor.dx() * headingSin + sensor.dy() * headingCos;
 
         double measured = sensor.getDistance();
         for (size_t i = 0; i < particles.size(); i++) {
@@ -120,8 +161,8 @@ void MCL::StepMCL() {
             double pMeasured = measured;
             if(quadrantFilter){
                 if (!sameQuadrant(p.x, p.y, p.x + sensorDx + dx * measured, p.y + sensorDy + dy * measured)) {
-                    pMeasured = maxDist;
                     validCount[i]--;
+                    continue;
                 }
             }
             if (expected > maxDist) expected = maxDist;
@@ -131,12 +172,13 @@ void MCL::StepMCL() {
             p.logW -= err * err * mult;
         }
     }
+    double logSize = log(particles.size());
     for (size_t i = 0; i < particles.size(); i++) {
         auto &p = particles[i];
         int nValid = validCount[i];
 
         if (nValid == 0) {
-            p.logW = -log(particles.size());
+            p.logW = -logSize;
         } else {
             // normalize for number of contributing sensors
             p.logW /= nValid;
@@ -173,16 +215,16 @@ double MCL::expectedMeasurement(const Pose &p, double globalSensorDx, double glo
     double oy = p.y + globalSensorDy;
     double measuredDist = raycastDistance(ox, oy, dx, dy, map);
 
-    if (quadrantFilter) {
+    /*if (quadrantFilter) {
         // compute endpoint of the ray
         double ex = ox + measuredDist * dx;
         double ey = oy + measuredDist * dy;
-        
+
         if(!sameQuadrant(p.x, p.y, ex, ey)) {
             return maxDist;
         }
-    }
-    
+    }*/
+
     return measuredDist;
 }
 
@@ -190,14 +232,14 @@ double MCL::raycastDistance(double ox, double oy, double dx, double dy, const Fi
 
     double best = maxDist;
 
-    for (auto &c : map.circles) {
+    for (int c : map.tempCircleIds) {
         double t;
-        if (rayCircle(ox, oy, dx, dy, c, t)) best = std::min(best, t);
+        if (rayCircle(ox, oy, dx, dy, map.circles[c], t)) best = std::min(best, t);
     }
 
-    for (auto &s : map.segments) {
+    for (int s : map.tempSegmentIds) {
         double t;
-        if (raySegment(ox, oy, dx, dy, s, t)) best = std::min(best, t);
+        if (raySegment(ox, oy, dx, dy, map.segments[s], t)) best = std::min(best, t);
     }
 
     return best;
@@ -289,7 +331,7 @@ int MCL::MCLThread(void *pVoid) {
             //ss << "," << pThis->tracker.getAxial();
             //ss << "," << pThis->tracker.getHeading();
         }
-        
+
         //ss << "," << pThis->dLeft.getDistance();
         //ss << "," << pThis->dFront.getDistance();
         //ss << "," << pThis->dRight.getDistance();
