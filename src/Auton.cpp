@@ -387,11 +387,11 @@ void soloAWP2() {
 }
 
 void skills() {
-
-  /*Auton2.Init(59,24.5,90);
+  std::cout<<"enter"<<std::endl;
+  Auton2.Init(59,24.5,90);
   Assistant.intakeFwd();
   x = 150;
-  Auton2.DriveStraight(26.5,125,90,15,true,timeLim); // 25.9
+  Auton2.DriveStraight(26.5,125,90,15,true,timeLim); // 25.9 aiaiai
   wait(100,msec);
   Auton2.RotateTo(225);
   x = 150;
@@ -432,13 +432,13 @@ void skills() {
   wait(300,msec);
   Assistant.trapdoorScore();
   wait(2400,msec);
-  Assistant.resetTrapdoor();*/
+  Assistant.resetTrapdoor();
 
   // end pt. 1, match load: pos is 24, 102.3
   // COMMENT THIS OUT FOR NONSEGMENT
-  Auton2.Init(24.3,102.3,90);
+  /*Auton2.Init(24.3,102.3,90);
   wait(2000,msec);
-  std::cout<<theMCL.getX()<<" "<<theMCL.getY()<<std::endl;
+  std::cout<<theMCL.getX()<<" "<<theMCL.getY()<<std::endl;*/
 
   x = 100;
   Loader.set(true);
