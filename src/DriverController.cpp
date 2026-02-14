@@ -53,6 +53,9 @@ void trapdoor() {
 
 void trapdoorMid() {
   Assistant.trapdoorMidScore();
+  if(autonMode == 7) {
+    Assistant.setCounter(50);
+  }
 }
 
 bool isBPressed() {
@@ -210,6 +213,7 @@ void DriverController::RunDriveTrain() {
   //get forward and turn values, multiply by 1.1 to allow for easier maxing
   double forward = fmin(Controller1.Axis3.position(percent) * 1.1, 100);
   double turn = fmin(Controller1.Axis1.position(percent) * 0.8, 100);
+  //std::cout<<forward<<std::endl;
 
   //if values are small enough, do nothing
   if (fabs(forward) < 5 && fabs(turn) < 5) {
