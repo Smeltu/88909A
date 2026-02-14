@@ -151,6 +151,7 @@ void DriverController::Run(vex::competition Competition) {
   //theMCL.Stop();
 
   Wing.set(true);
+  Assistant.intakeStop();
 
   if(autonMode == 7) {
     while(Inertial.isCalibrating()) {
@@ -161,15 +162,6 @@ void DriverController::Run(vex::competition Competition) {
     Auton.DriveStraight(26.2,125,100,15,true,timeLimit,toggleLoader,10);
     toggleLoader();
     t = 180;//150;//120;
-    /*Auton.DriveStraight(50,180,42,42,true,timeLimit,toggleLoader,3);
-    t = 50;
-    toggleLoader();
-    Auton.DriveStraight(-3.5,180,60,15,true,timeLimit);
-    t = 100;
-    Auton.DriveStraight(50,180,40,40,true,timeLimit,toggleLoader,3);
-    Auton.Output(67,67);
-    wait(500,msec);
-    Auton.RotateTo(75,earlyRotateBreak);*/
 
   }
   while(true) {

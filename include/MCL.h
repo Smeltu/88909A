@@ -76,6 +76,7 @@ private:
     int numParticles;
     double sensorSigma;
     double maxDist;
+    double maxSensorOffset;
     bool quadrantFilter;
 
     static constexpr int FIELD_SIZE = 144;
@@ -151,6 +152,12 @@ public:
         mapObjectsToGrid(mapDefault);
         mapObjectsToGrid(mapBack);
         initParticles(0, 0, 90);
+
+        maxSensorOffset = 0;
+        for(auto&sensor : sensors) {
+            maxSensorOffset = fmax(maxSensorOffset, sensor.dx() * sensor.dx() + sensor.dy() * sensor.dy());
+        }
+        maxSensorOffset = sqrt(maxSensorOffset);
     }
 
     void initParticles(double x, double y, double headingDeg) {

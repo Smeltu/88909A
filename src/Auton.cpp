@@ -112,7 +112,7 @@ double maxRoll = 0;
 bool barrierCrossBreak() {
   double roll = Inertial.roll(degrees);
   std::cout<<roll<<std::endl;
-  if(roll >= 0 && (maxRoll - roll) > 1.5) {
+  if(roll >= -0.5 && (maxRoll - roll) > 1.8) {
     maxRoll = 0;
     return true;
   } else {
@@ -156,23 +156,26 @@ void offensive() {
   
   Wing.set(true);
   Assistant.intakeFwd();
-  Auton2.DriveStraight(13,113,100,60,true,timeLim,loaderAndBreak,10);//23.
-  Auton2.DriveStraight(25.5,113,60,15,true);
+  x = 100;
+  Auton2.DriveStraight(13,114,100,60,true,timeLim,loaderAndBreak,11.5);//23.
+  Auton2.DriveStraight(15,114,60,15,true);
   Auton2.Output(-10,-10);
   wait(50,msec);
   runLoader();
-  Auton2.RotateTo(225);
+  x = 100;
+  Auton2.RotateTo(225,timeLim);
   x = 200; //200;
-  Auton2.DriveStraight(-19,225,100,15,true,timeLim);
+  Auton2.DriveStraight(-17,225,100,15,true,timeLim);
   scoreMid();
+  Assistant.setCounter(22);
   Auton2.Output(-20,-20);
   wait(800,msec);
   scoreMid();
   wait(150,msec);
-  x = 400;
-  Auton2.DriveStraight(53.5,220,100,15,true,timeLim);
+  x = 200;
+  Auton2.DriveStraight(52.1,220,100,15,true,timeLim);
   x = 100;
-  Auton2.RotateTo(270,timeLim,loaderAndBreak,267);
+  Auton2.RotateTo(270,timeLim,runLoader,267);
   Loader.set(true);
   wait(50,msec);
   theMCL.setX(DistanceRight.getDistance() - DistanceRight.dy() + 0.5);
@@ -181,14 +184,15 @@ void offensive() {
   x = 25;
   Auton2.DriveArc(24,6.5,true,40,40,timeLim);
   x = 100;
-  Auton2.DriveStraight(50,270,30,30,true,timeLim);
+  Auton2.DriveStraight(50,270,33,33,true,timeLim);
   x = 80;
+  Loader.set(false);
   Auton2.DriveArc(25,37,false,60,15,timeLim,__null,0,forceBreak,24); // 24 for x
   x = 40;
   Auton2.DriveStraight(-50,270,30,30,true,timeLim);
   Assistant.trapdoorScore();
   Auton2.Output(-30,-30);
-  wait(1600,msec);
+  wait(1800,msec);
 
   Assistant.trapdoorScore();
   double heading = 270;
@@ -196,83 +200,95 @@ void offensive() {
 } // DO TIME LIMITING ON OTHER AUTONS TOO
 
 void defensive() { 
-  Auton.Init(85,24.5,90);
+  Auton2.Init(85,24.5,90);
   Wing.set(true);
   Assistant.intakeFwd();
-  Auton.DriveStraight(25.6,55,100,15,true,__null,runLoader,9);
-  Auton.Output(-10,-10);
-  wait(75,msec); //150
+  x = 100;
+  Auton2.DriveStraight(13,66,100,60,true,timeLim,loaderAndBreak,11.5);//23.
+  x = 100;
+  Auton2.DriveStraight(15.5,66,80,15,true,timeLim,forceBreak,15);
+  x = 50;
+  Auton2.DriveStraight(-2.7,66,100,15,true,timeLim);
   runLoader();
-  Auton.RotateTo(135);
-  Auton.DriveStraight(12,135,100,15,true,__null,reverseIntake,8);
-  Auton.Output(10,10);
+
+  Auton2.RotateTo(135);
+  Auton2.DriveStraight(14,135,100,15,true,__null,reverseIntake,10);
+  Auton2.Output(10,10);
   wait(350,msec);
   Assistant.intakeFwd();
-  Auton.DriveStraight(-48,135,100,15,true); // run to loader
-  wait(150,msec);
-  theMCL.Start();
+  Auton2.DriveStraight(-49,140,100,15,true); // run to loader
   x = 75;
-  Auton.RotateTo(270,timeLim);
+  Auton2.RotateTo(270,timeLim);
   runLoader();
-  wait(100,msec);
-  std::cout<<theMCL.getX(true)<<std::endl;
-  x = 25;
-  Auton.DriveStraight(6,270-(theMCL.getX(true)-120)*2,40,40,true,timeLim);
-  Auton.Output(30,30);
-  wait(800,msec);
-  Auton.DriveStraight(-26,270,100,15,true,__null,runLoader,10);
-  Auton.Output(-30,-30);
-  wait(400,msec);
+  x = 20;
+  Auton2.DriveStraight(90,270,100,100,true,timeLim);
+  theMCL.setX(144-(DistanceLeft.getDistance()+DistanceLeft.dy()+0.5));
+  x = 75;
+  Auton2.DriveArc2(120,14.5,true,100,15,timeLim);
+  x = 30;
+  Auton2.DriveStraight(30,270,30,30,true,timeLim);
+  x = 100;
+  Auton2.DriveStraight(-27,270,100,15,true,timeLim,forceBreak,26);
+  runLoader();
+  Auton2.Output(-30,-30);
   Assistant.trapdoorScore();
-  wait(2000,msec); // 1600
+  wait(1800,msec); // 1600
 
   Assistant.trapdoorScore();
   wingMacro(270);
 }
 
 void soloAWP() {
-  Auton.Init(59,24.5,90);
-  theMCL.Start();
+  Auton2.Init(59,24.5,90);
   Wing.set(true);
   Assistant.intakeFwd();
-  Auton.DriveStraight(21.7,125,100,15,true,__null,runLoader,15.5);
-  runLoader();
-  Auton.DriveStraight(33.5,218,100,15,true,__null,stopIntake,20); //31.5
-
-  x = 75;
-  std::cout<<theMCL.getX(false)<<std::endl;
-  Auton.DriveStraight(-11,270,100,15,true,timeLim);
-  Auton.Output(-20,-20);
-  Assistant.trapdoorScore();
-  runLoader();
-  wait(1800,msec);
-  Assistant.trapdoorScore();
   x = 100;
-  Auton.DriveStraight(26,270,100,15,true,timeLim);
-  Auton.Output(30,30);
-  wait(500,msec);
+  Auton2.DriveStraight(13,114,100,60,true,timeLim,loaderAndBreak,11.5);//23.
+  x = 100;
+  Auton2.DriveStraight(15.5,114,80,15,true,timeLim,forceBreak,15);
+  runLoader();
+  x = 150;
+  Auton2.DriveArc2(24,27.8,true,100,15,timeLim);
+  std::cout<<"dist: "<<DistanceFront.getDistance()<<std::endl;
+  Auton2.RotateTo(270);
+  theMCL.setX(DistanceRight.getDistance() - DistanceRight.dy() + 0.5);
+  wait(20,msec);
+  x = 45;
+  Auton2.DriveArc2(24,39,false,100,15,timeLim);
+  //Auton2.DriveStraight(-11,270,100,15,true,timeLim);
+  x = 130;
+  Assistant.trapdoorScore();
+  runLoader();
+  Auton2.DriveStraight(-50,270,20,20,true,timeLim);
+  Assistant.trapdoorScore();
+  x = 30;
+  Auton2.DriveArc2(24,14.3,true,100,15,timeLim);
+  x = 70;
+  Auton2.DriveArc2(24,14.3,true,70,15,timeLim);
+  x = 25;
+  Auton2.DriveStraight(30,270,30,30,true,timeLim);
 
-  Auton.DriveStraight(-6.7,270,100,15,true);
+  x = 60;
+  Auton2.DriveArc2(24,24.1,false,100,15,timeLim);
   runLoader();
   x = 300;
-  Auton.DriveStraight(-55,225,100,15,true,timeLim);
+  Auton2.DriveStraight(-55,225,100,15,true,timeLim);
   scoreMid();
-  Auton.Output(-20,-20);
-  wait(650,msec);
+  x = 65;
+  Auton2.DriveStraight(-30,225,20,20,true,timeLim);
   scoreMid();
-  x = 200;
-  Auton.DriveStraight(20,225,100,15,true,timeLim);
-  Auton.DriveStraight(47,0,100,15,true,__null,runLoader,45.3);
+  x = 100;
+  Auton2.DriveStraight(21,225,100,15,true,timeLim);
+  Auton2.DriveStraight(48,0,100,15,true,__null,runLoader,45.3);
   runLoader();
 
-  Auton.DriveStraight(32,305,100,15,true,__null,stopIntake,8);//28, 310
+  Auton2.DriveStraight(29.5,320,100,15,true,__null,stopIntake,8);//28, 310
   x = 100;
-  std::cout<<theMCL.getX(false)<<std::endl;
-  Auton.DriveStraight(-11,270,100,15,true,timeLim,scoreLong,9);
+  Auton2.DriveStraight(-12,270,100,15,true,timeLim,scoreLong,9);
   if(TrapdoorA.value()) {
     Assistant.trapdoorScore();
   }
-  Auton.Output(-30,-30);
+  Auton2.Output(-30,-30);
   wait(1800,msec);
   Assistant.trapdoorScore();
 }
@@ -372,10 +388,11 @@ void soloAWP2() {
 
 void skills() {
 
-  Auton2.Init(59,24.5,90);
+  /*Auton2.Init(59,24.5,90);
   Assistant.intakeFwd();
   x = 150;
-  Auton2.DriveStraight(24.6,125,80,15,true,timeLim); // 25.9
+  Auton2.DriveStraight(26.5,125,90,15,true,timeLim); // 25.9
+  wait(100,msec);
   Auton2.RotateTo(225);
   x = 150;
   Auton2.DriveStraight(-21,225,80,15,true,timeLim);
@@ -389,7 +406,7 @@ void skills() {
   Assistant.resetTrapdoor();
   Assistant.trapdoorScore();
   wait(120,msec);
-  Auton2.DriveStraight(48.9,225,100,15,true);
+  Auton2.DriveStraight(51,220,100,15,true);
   x = 100;
   runLoader();
   Auton2.DriveStraight(10,270,100,15,true,timeLim);
@@ -401,37 +418,38 @@ void skills() {
   x = 160;
   Auton2.DriveStraight(21,135,100,15,true,timeLim,forceBreak,17.5);
   x = 300;
-  Auton2.DriveArc2(11,theMCL.getY()+60,true,100,15,timeLim,forceBreak,54);
+  Auton2.DriveArc2(11,theMCL.getY()+58,true,100,15,timeLim,forceBreak,54);
   //Auton2.DriveStraight(66,88,100,15,true,timeLim,forceBreak,60);
   x = 80;
-  Auton2.DriveStraight(13,85,100,15,true,timeLim,forceBreak,11);
+  Auton2.DriveStraight(13,76,100,15,true,timeLim,forceBreak,11);
   x = 80;
-  Auton2.DriveStraight(7,58,100,15,true,timeLim,forceBreak,5);
-  Auton2.DriveArc2(24.1,115,0,true);
+  Auton2.DriveStraight(7,58,80,15,false,timeLim,forceBreak,5);
+  x = 100;
+  Auton2.DriveArc2(24.3,115,true,100,15,timeLim);
   Auton2.RotateTo(90);
   Auton2.DriveStraight(-11,90,100,15,true);
   Auton2.Output(-15,-15);
   wait(300,msec);
   Assistant.trapdoorScore();
   wait(2400,msec);
-  Assistant.resetTrapdoor();
+  Assistant.resetTrapdoor();*/
 
   // end pt. 1, match load: pos is 24, 102.3
   // COMMENT THIS OUT FOR NONSEGMENT
-  /*Auton2.Init(24,102.3,90);
+  Auton2.Init(24.3,102.3,90);
   wait(2000,msec);
-  std::cout<<theMCL.getX()<<" "<<theMCL.getY()<<std::endl;*/
+  std::cout<<theMCL.getX()<<" "<<theMCL.getY()<<std::endl;
 
   x = 100;
   Loader.set(true);
-  Auton2.DriveArc2(24,118.8,true,100,15,timeLim); // 24.3 to acc for wall being out?
+  Auton2.DriveArc2(24.3,118.8,true,100,15,timeLim); // 24.3 to acc for wall being out?
   Assistant.intakeStop();
   Assistant.intakeFwd();
   matchLoadMacro();
   x = 50;
   Auton2.DriveStraight(-6,90,100,15,true,timeLim,forceBreak,3);
   x = 100;
-  Auton2.DriveArc2(24.1,theMCL.getY()-15,false,100,15,timeLim);
+  Auton2.DriveArc2(24.5,theMCL.getY()-15,false,100,15,timeLim);
   x = 75;
   Auton2.DriveStraight(-8,90,100,15,true,timeLim,forceBreak,7);
 
@@ -444,7 +462,7 @@ void skills() {
   runLoader();
   x = 100;
   Assistant.intakeStop();
-  Auton2.DriveStraight(10,80,80,15,true,timeLim,forceBreak,7);
+  Auton2.DriveStraight(7,80,80,15,true,timeLim,forceBreak,5);
   x = 150;
   Auton2.DriveStraight(20,60,80,15,true,timeLim,forceBreak,15);
   x = 150;
@@ -454,10 +472,10 @@ void skills() {
   Auton2.DriveStraight(17,15,100,15,true,timeLim,forceBreak,14);
 
   maxRoll = 0;
-  Auton2.DriveStraight(50,10,67,15,true,barrierCrossBreak);
+  Auton2.DriveStraight(50,10,70,15,true,barrierCrossBreak);
   maxRoll = 0;
   //wait(250,msec);
-  Auton2.DriveStraight(40,10,55,15,true,barrierCrossBreak);
+  Auton2.DriveStraight(40,10,63,15,true,barrierCrossBreak);
   Auton2.Output(20,20);
   wait(200,msec);
   Auton2.Output(-10,-10);
@@ -475,7 +493,12 @@ void skills() {
   Assistant.intakeFwd();
   Auton2.DriveStraight(10,315,70,15,true);
   Auton2.DriveStraight(10,270,30,15,true,__null,stopIntake,2);
-  Auton2.DriveStraight(-theMCL.getX()+theMCL.getY(),270,30,15,true);
+  x = 100;
+  if(fabs(theMCL.getX()-theMCL.getY()) >= 1) {
+    Auton2.DriveStraight((-theMCL.getX()+theMCL.getY()) * 1.5,270,30,5,true,timeLim,forceBreak,-theMCL.getX()+theMCL.getY());
+  }
+  Auton2.RotateTo(45);
+  wait(50,msec);
   //Auton2.DriveArc2(98,94,true,100,15,timeLim);
   //Auton2.RotateTo(35);
   //wait(250,msec);
@@ -669,8 +692,15 @@ void test() {
   }
   Auton2.Init(59,24.5,90);
   wait(500,msec);
-  x = 200;
-  Auton2.DriveArc2(48,72,true,100,15,timeLim);
+  x = 300;
+  //Auton2.DriveArc2(48,48);
+  Auton2.DriveStraight(24,90,100,10,true);
+  Auton2.DriveStraight(-12,90,100,10,true);
+  Auton2.DriveStraight(12,135,100,15,true);
+  /*x = 300;
+  Auton2.DriveStraight(-1.5,90,30,15,true,timeLim);
+  x = 300;
+  Auton2.DriveStraight(10,90,30,15,true,timeLim);*/
   std::cout<<"done"<<std::endl;
   
   

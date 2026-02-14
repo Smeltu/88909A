@@ -60,6 +60,7 @@ class Assist {
       intakeStop();
     } else {
       IntakeA.spin(reverse,12,vex::voltageUnits::volt);
+      IntakeB.spin(reverse,12,vex::voltageUnits::volt);
     }
   }
 

@@ -10,7 +10,7 @@ using namespace vex;
 const double Degree2Arc = PI / 180.0;
 
 //driveStraight
-PID dsPID2 = PID(6.7, 1, 0.15, 5);
+PID dsPID2 = PID(6.1, 1, 0.15, 5); // 6.7, 1, 0.15
 PID aePID2 = PID(1.1, 0.22, 0.09, 15);
 BreakTimer dsSmall2 = BreakTimer(0.3, 0.1);
 BreakTimer dsLarge2 = BreakTimer(1.5, 0.5);
@@ -137,7 +137,7 @@ void MCLController::RotateTo(double TargetAngle, Trigger StopTrigger, Event posi
     if(error < 10) {
       a = 0;
     }
-    double speed = range(rtPID2.calculate(error), 15);
+    double speed = range(rtPID2.calculate(error), 10);
     Output(-speed-a, speed-a);
     lastError = error;
     vex::task::sleep(10);
@@ -155,12 +155,16 @@ void MCLController::DriveStraight(double inches, double targetHeading, double ma
     targetHeading = m_Tracker.getHeading();
   }
 
-  std::cout << "Starting DriveStraight; Dist: " << inches << ", Heading: " << targetHeading << std::endl;
+  double dx = cos(targetHeading * PI / 180.0);
+  double dy = sin(targetHeading * PI / 180.0);
+  double lineX = startX + dx * inches; // line eq = (x - lineX)*dx + (y - lineY)*dy = 0
+  double lineY = startY + dy * inches;
 
+  std::cout << "Starting DriveStraight; Dist: " << inches << ", Heading: " << targetHeading << std::endl;
+  std::cout<<"line: "<<lineX<<" "<<lineY<<" "<<dx<<" "<<dy<<std::endl;
   //errors
   double headingError = m_Tracker.angleError(targetHeading);
   double error = inches;
-  double lastError = error;
   dsPID2.start(error);
   aePID2.start(headingError);
   arPID2.start(headingError);
@@ -175,10 +179,11 @@ void MCLController::DriveStraight(double inches, double targetHeading, double ma
     //update errors
     double currX = m_MCL.getX();
     double currY = m_MCL.getY();
-    error = fabs(inches) - sqrt((currX - startX) * (currX - startX) + (currY - startY) * (currY - startY));
+    /*error = fabs(inches) - sqrt((currX - startX) * (currX - startX) + (currY - startY) * (currY - startY));
     if(inches < 0) {
       error *= -1;
-    }
+    }*/
+    error = -dx*(currX - lineX) - dy*(currY - lineY);
     headingError = m_Tracker.angleError(targetHeading);
 
     //calculate overall
@@ -211,12 +216,9 @@ void MCLController::DriveStraight(double inches, double targetHeading, double ma
       std::cout<<error<<", StraightMovingEvent"<<std::endl;
     }
 
-    //std::cout<<"d: "<<error<<" "<<out<<", a: "<<headingError<<" "<<a<<std::endl;
+    if(targetHeading==222){std::cout<<"d: "<<error<<" "<<out<<", coords: "<<currX<<" "<<currY<<std::endl;}
     //output 
     Output(out - a, out + a);
-
-    //update lastErrors
-    lastError = error;
 
     //wait
     vex::task::sleep(10);

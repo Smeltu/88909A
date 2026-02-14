@@ -121,8 +121,8 @@ void MCL::StepMCL() {
     auto collectCandidates = [&](FieldMap &fm) {
         fm.tempCircleIds.clear();
         fm.tempSegmentIds.clear();
-        int neighborLim = int(ceil((maxDist + CELL_SIZE) / CELL_SIZE));
-        double maxDistCellSquared = maxDist * maxDist / (CELL_SIZE * CELL_SIZE);
+        int neighborLim = int(ceil((maxDist + CELL_SIZE + maxSensorOffset) / CELL_SIZE));
+        double maxDistCellSquared = (maxDist + maxSensorOffset) * (maxDist + maxSensorOffset) / (CELL_SIZE * CELL_SIZE);
         for (auto &[gx,gy] : occupiedCells) {
             for(int i = std::max(gx - neighborLim, 0); i <= std::min(gx + neighborLim, GRID_W - 1); i++) {
                 for(int j = std::max(gy - neighborLim, 0); j <= std::min(gy + neighborLim, GRID_H - 1); j++) {
@@ -320,9 +320,9 @@ int MCL::MCLThread(void *pVoid) {
     MCL *pThis = (MCL*) pVoid;
 
     do {
-        //std::cout.flush();
-        //std::stringstream ss;
-        //ss << (Brain.Timer.time(msec));
+        /*std::cout.flush();
+        std::stringstream ss;
+        ss << (Brain.Timer.time(msec));*/
 
         for(int i=0;i<10;i++) {
             task::sleep(10 * (i!=0));
@@ -338,8 +338,8 @@ int MCL::MCLThread(void *pVoid) {
 
         pThis->StepMCL();
 
-        //std::cout << ss.str() << std::endl;
-        //std::cout.flush();
+        /*std::cout << ss.str() << std::endl;
+        std::cout.flush();*/
         task::sleep(5);
     } while (pThis->Running());
 

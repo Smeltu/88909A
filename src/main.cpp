@@ -32,7 +32,7 @@ const int solo2 = 6; //solo alt (empty)
 const int ski = 7;
 const int tests = 8;
 
-int autonMode = ofs; // change this for different autons
+int autonMode = def;// change this for different autons
 // FOR QUADRANT FILTER, WHAT TO DO FOR SOLO WP
 
 double setRotation = 0;
